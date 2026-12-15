@@ -2,17 +2,18 @@ import * as oauth from "oauth4webapi";
 import { requiredEnv } from "../config/env.ts";
 
 export const googleIssuer = new URL("https://accounts.google.com");
-
-export const googleClient = {
-  client_id: requiredEnv("GOOGLE_CLIENT_ID"),
-};
-
-export const googleClientAuth = oauth.ClientSecretPost(
-  requiredEnv("GOOGLE_CLIENT_SECRET"),
-);
-
-export const googleRedirectUri = requiredEnv("GOOGLE_CALLBACK_URL");
 export const googleScopes = ["openid", "email", "profile"];
+
+export function getGoogleOAuthConfig() {
+  return {
+    client: {
+      client_id: requiredEnv("GOOGLE_CLIENT_ID"),
+    },
+    clientAuth: oauth.ClientSecretPost(requiredEnv("GOOGLE_CLIENT_SECRET")),
+    redirectUri: requiredEnv("GOOGLE_CALLBACK_URL"),
+    scopes: googleScopes,
+  };
+}
 
 export async function discoverGoogleAuthorizationServer() {
   const response = await oauth.discoveryRequest(googleIssuer);
@@ -25,27 +26,28 @@ export async function verifyGoogleCallback(
   codeVerifier: string,
   nonce: string,
 ) {
+  const { client, clientAuth, redirectUri } = getGoogleOAuthConfig();
   const server = await discoverGoogleAuthorizationServer();
 
   const params = oauth.validateAuthResponse(
     server,
-    googleClient,
+    client,
     callbackUrl,
     state,
   );
 
   const response = await oauth.authorizationCodeGrantRequest(
     server,
-    googleClient,
-    googleClientAuth,
+    client,
+    clientAuth,
     params,
-    googleRedirectUri,
+    redirectUri,
     codeVerifier,
   );
 
   const result = await oauth.processAuthorizationCodeResponse(
     server,
-    googleClient,
+    client,
     response,
     {
       expectedNonce: nonce,

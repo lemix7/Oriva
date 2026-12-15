@@ -2,12 +2,8 @@ import type { Request, Response } from "express";
 import * as oauth from "oauth4webapi";
 import {
   discoverGoogleAuthorizationServer,
-  googleClient,
-  googleScopes,
-} from "../auth/google-oauth.ts";
-import {
+  getGoogleOAuthConfig,
   verifyGoogleCallback,
-  googleRedirectUri,
 } from "../auth/google-oauth.ts";
 import { signInWithGoogle } from "../services/social-auth.service.ts";
 import { setRefreshCookie } from "../auth/refresh-cookie.ts";
@@ -22,6 +18,7 @@ const callbackCookieOptions = {
 };
 
 export async function startGoogleSignIn(_req: Request, res: Response) {
+  const googleConfig = getGoogleOAuthConfig();
   const state = oauth.generateRandomState();
   const nonce = oauth.generateRandomNonce();
   const codeVerifier = oauth.generateRandomCodeVerifier();
@@ -33,10 +30,10 @@ export async function startGoogleSignIn(_req: Request, res: Response) {
   res.cookie("google_oauth_verifier", codeVerifier, callbackCookieOptions);
 
   const url = new URL(server.authorization_endpoint!);
-  url.searchParams.set("client_id", googleClient.client_id);
-  url.searchParams.set("redirect_uri", googleRedirectUri);
+  url.searchParams.set("client_id", googleConfig.client.client_id);
+  url.searchParams.set("redirect_uri", googleConfig.redirectUri);
   url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", googleScopes.join(" "));
+  url.searchParams.set("scope", googleConfig.scopes.join(" "));
   url.searchParams.set("state", state);
   url.searchParams.set("nonce", nonce);
   url.searchParams.set("code_challenge", codeChallenge);
@@ -73,7 +70,8 @@ export async function finishGoogleSignIn(req: Request, res: Response) {
     );
   }
 
-  const callbackUrl = new URL(req.originalUrl, googleRedirectUri);
+  const { redirectUri } = getGoogleOAuthConfig();
+  const callbackUrl = new URL(req.originalUrl, redirectUri);
   const profile = await verifyGoogleCallback(
     callbackUrl,
     state,
