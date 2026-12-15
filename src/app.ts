@@ -47,6 +47,10 @@ import {
   forgotPasswordEmailLimit,
   resetPasswordLimit,
 } from "./middleware/password-reset-rate-limit.ts";
+import {
+  finishGoogleSignIn,
+  startGoogleSignIn,
+} from "./controllers/google-auth.controller.ts";
 
 const app: Express = express();
 
@@ -98,6 +102,11 @@ app.post(
   validate(resetPasswordValidator, messageProvider),
   resetPasswordController,
 );
+
+// GOOGLE OAUTH ENDPOINTS
+app.get("/auth/google", startGoogleSignIn);
+app.get("/auth/google/callback", finishGoogleSignIn);
+
 
 app.use(authenticateJWT);
 

@@ -2,7 +2,7 @@ import vine from "@vinejs/vine";
 
 export const forgotPasswordValidator = vine.compile(
   vine.object({
-    email: vine.string().trim().toLowerCase().email().maxLength(30),
+    email: vine.string().trim().toLowerCase().email().maxLength(254),
   }),
 );
 

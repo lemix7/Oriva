@@ -29,6 +29,14 @@ export async function changeCurrentUserPassword(
       throw new AppError(401, "UNAUTHENTICATED", "Authentication required");
     }
 
+    if (user.password === null) {
+      throw new AppError(
+        409,
+        "PASSWORD_NOT_SET",
+        "Set a password through password reset before changing it",
+      );
+    }
+
     const valid = await bcrypt.compare(currentPassword, user.password);
 
     if (!valid) {

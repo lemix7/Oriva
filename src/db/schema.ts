@@ -123,13 +123,35 @@ export const users = pgTable(
   {
     id: serial().primaryKey().notNull(),
     name: varchar({ length: 30 }),
-    email: varchar({ length: 30 }),
-    password: varchar({ length: 255 }).notNull(),
+    email: varchar({ length: 254 }),
+    password: varchar({ length: 255 }),
     role: varchar({ length: 50 }).default("user"),
     profilePicKey: varchar("profile_pic_key", { length: 255 }),
   },
   (table) => [
     uniqueIndex("users_email_unique").on(sql`lower(trim(${table.email}))`),
+  ],
+);
+
+export const userIdentities = pgTable(
+  "user_identities",
+  {
+    id: serial().primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: varchar({ length: 10, enum: ["google", "github"] }).notNull(),
+    providerUserId: varchar("provider_user_id", { length: 255 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("user_identities_provider_user_unique").on(
+      table.provider,
+      table.providerUserId,
+    ),
+    index("user_identities_user_idx").on(table.userId),
   ],
 );
 
