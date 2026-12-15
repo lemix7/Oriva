@@ -16,7 +16,7 @@ const login = async (req: Request, res: Response) => {
 
   const user = await findUserByEmail(email);
 
-  if (!user) {
+  if (!user || user.password === null) {
     return res.status(401).send("Invalid credentials");
   }
 

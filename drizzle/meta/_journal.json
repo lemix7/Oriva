@@ -71,6 +71,20 @@
       "when": 1794468279636,
       "tag": "0009_password-reset-tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797186237768,
+      "tag": "0010_user-identities",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797188448307,
+      "tag": "0011_google-auth-user-fields",
+      "breakpoints": true
     }
   ]
 }

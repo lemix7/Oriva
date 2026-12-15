@@ -23,6 +23,7 @@ export default defineConfig({
     "workspace_members",
     "invitations",
     "project_statuses",
+    "user_identities",
   ],
   dbCredentials: { url },
   schema: "./src/db/schema.ts",

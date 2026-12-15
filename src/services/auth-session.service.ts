@@ -18,7 +18,7 @@ const REFRESH_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 
 export async function createLoginSession(
   userId: number,
-  expectedPasswordHash: string,
+  expectedPasswordHash: string | null,
 ) {
   return db.transaction(async (tx) => {
     const user = await lockAuthUser(tx, userId);

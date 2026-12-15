@@ -200,6 +200,8 @@ async function profileAccountsSnapshot() {
   return (await pool!.query("SELECT * FROM users WHERE id = ANY($1::int[]) ORDER BY id", [userIds])).rows;
 }
 
+const overlongEmail = `${"a".repeat(64)}@${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(58)}.com`;
+
 test("PATCH /me changes only the logged-in account and ignores protected fields", async () => {
   const token = await login();
   const before = await profileAccountsSnapshot();
@@ -259,7 +261,7 @@ test("PATCH /me validates lengths, types, and email syntax without partially sav
   for (const [field, value] of [
     ["name", ""], ["name", "    "], ["name", "abcd"], ["name", "x".repeat(31)],
     ["name", 123], ["name", {}], ["name", []],
-    ["email", ""], ["email", "invalid-email"], ["email", "a".repeat(19) + "@example.com"],
+    ["email", ""], ["email", "invalid-email"], ["email", overlongEmail],
     ["email", 123], ["email", {}], ["email", []],
   ] as const) {
     const response = await patchMe({ name: "Valid name", email: ownerEmail, [field]: value }, token);
@@ -271,7 +273,7 @@ test("PATCH /me validates lengths, types, and email syntax without partially sav
 
 test("PATCH /me accepts the declared name and email length boundaries", async () => {
   const token = await login();
-  const email = "a".repeat(18) + "@example.com";
+  const email = `${"a".repeat(64)}@${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(57)}.com`;
   const maximum = await patchMe({ name: "N".repeat(30), email }, token);
   expect(maximum.status).toBe(200);
   expect(await maximum.json()).toEqual({ data: { id: userIds[0], name: "N".repeat(30), email } });

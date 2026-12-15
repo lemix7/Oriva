@@ -111,7 +111,7 @@ test("profile updates report no result for missing and deleted accounts", async 
 
 test("failed profile updates preserve both fields", async () => {
   const user = await insertFixture();
-  await expect(repository.updateUserProfile(user.id, { name: "New profile name", email: "x".repeat(31) })).rejects.toThrow();
+  await expect(repository.updateUserProfile(user.id, { name: "New profile name", email: "x".repeat(255) })).rejects.toThrow();
   const saved = await pool!.query("SELECT * FROM users WHERE id = $1", [user.id]);
   expect(saved.rows).toEqual([user]);
 });

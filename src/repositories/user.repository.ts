@@ -2,6 +2,9 @@ import { eq } from "drizzle-orm";
 import { db } from "../db/index.ts";
 import { users } from "../db/schema.ts";
 
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Executor = typeof db | Transaction;
+
 const userFields = {
   id: users.id,
   name: users.name,
@@ -13,8 +16,9 @@ const userFields = {
 
 export async function findUserByEmail(
   email: string,
-): Promise<{ id: number; password: string } | null> {
-  const [user] = await db
+  executor: Executor = db,
+): Promise<{ id: number; password: string | null } | null> {
+  const [user] = await executor
     .select({
       id: users.id,
       password: users.password,
@@ -27,12 +31,13 @@ export async function findUserByEmail(
 }
 
 export async function insertUser(
-  name: string,
+  name: string | null,
   email: string,
-  pass: string,
+  pass: string | null,
   key: string | null,
+  executor: Executor = db,
 ) {
-  const [user] = await db
+  const [user] = await executor
     .insert(users)
     .values({ name, email, password: pass, profilePicKey: key })
     .returning(userFields);
@@ -77,8 +82,6 @@ export async function updateUserProfile(
   return user;
 }
 
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
 export async function updateUserPassword(
   tx: Transaction,
   userId: number,
@@ -93,3 +96,18 @@ export async function updateUserPassword(
   return user ?? null;
 }
 
+export async function findUserAuthById(
+  userId: number,
+  executor: Executor = db,
+) {
+  const [user] = await executor
+    .select({
+      id: users.id,
+      password: users.password,
+    })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+
+  return user ?? null;
+}

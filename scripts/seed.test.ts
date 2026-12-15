@@ -131,7 +131,9 @@ describe("seed behavior on isolated temporary tables", () => {
     assert.ok(second.statuses.every(status => status.createdAt.toISOString() === "2026-01-01T00:00:00.000Z"));
     assert.equal(second.tasks.length, 2);
     assert.notEqual(second.users[0].password, "LocalDemo123!");
-    assert.equal(await bcrypt.compare("LocalDemo123!", second.users[0].password), true);
+    const seededPassword = second.users[0].password;
+    assert.ok(seededPassword);
+    assert.equal(await bcrypt.compare("LocalDemo123!", seededPassword), true);
     assert.equal(second.projects[0].userId, second.users[0].id);
     assert.equal(second.projects[0].workspaceId, second.workspaces[0].id);
     assert.equal(second.projects[0].createdAt?.toISOString(), "2026-01-01T00:00:00.000Z");
