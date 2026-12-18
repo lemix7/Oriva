@@ -8,6 +8,7 @@ import {
 import { signInWithGoogle } from "../services/social-auth.service.ts";
 import { setRefreshCookie } from "../auth/refresh-cookie.ts";
 import { AppError } from "../shared/app-error.ts";
+import { requiredEnv } from "../config/env.ts";
 
 const callbackCookieOptions = {
   httpOnly: true,
@@ -82,9 +83,21 @@ export async function finishGoogleSignIn(req: Request, res: Response) {
   const session = await signInWithGoogle(profile);
 
   setRefreshCookie(res, session.refreshToken, session.refreshExpiresAt);
+  res.set("Cache-Control", "no-store");
 
-  return res.status(200).json({
-    message: "Google sign-in successful",
-    token: session.accessToken,
-  });
+  const appOrigin = new URL(requiredEnv("APP_ORIGIN")).origin;
+  const token = JSON.stringify(session.accessToken);
+  const targetOrigin = JSON.stringify(appOrigin);
+
+  return res.status(200).type("html").send(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oriva sign-in</title></head>
+<body><p>Google sign-in complete. This window will close.</p>
+<script>
+  if (window.opener) {
+    window.opener.postMessage({ type: "ORIVA_GOOGLE_SIGN_IN_SUCCESS", token: ${token} }, ${targetOrigin});
+    window.close();
+  } else {
+    document.body.textContent = "Google sign-in complete. You can close this window.";
+  }
+</script></body></html>`);
 }

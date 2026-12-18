@@ -66,6 +66,9 @@ export async function sendInvitationEmail(
   token: string,
   idempotencyKey: string,
 ) {
+  const invitationUrl = new URL("/accept-invitation", requiredEnv("APP_ORIGIN"));
+  invitationUrl.searchParams.set("token", token);
+
   const { data, error } = await resend.emails.send(
     {
       from: requiredEnv("EMAIL_FROM"),
@@ -74,7 +77,7 @@ export async function sendInvitationEmail(
       text: [
         "You have been invited to join an Oriva workspace.",
         "Sign in with this email address to accept.",
-        `Invitation token: ${token}`,
+        `Accept the invitation: ${invitationUrl.href}`,
         "This invitation expires in seven days.",
       ].join("\n\n"),
     },

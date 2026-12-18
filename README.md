@@ -1,6 +1,6 @@
-# Oriva API
+# Oriva
 
-A project and task management REST API built with Express, TypeScript, and PostgreSQL. Oriva supports user registration, JWT authentication, profile picture uploads to Amazon S3, and background registration notifications through BullMQ and Resend.
+A collaborative project and task management app with a React/Vite frontend and an Express, TypeScript, and PostgreSQL API. Oriva supports workspace-based projects and tasks, account authentication, profile updates, and background email through BullMQ and Resend.
 
 ## Features
 
@@ -30,6 +30,10 @@ A project and task management REST API built with Express, TypeScript, and Postg
 git clone https://github.com/lemix7/Oriva.git
 cd Oriva
 npm ci
+
+cd client
+npm ci
+cd ..
 ```
 
 ### 2. Configure the environment
@@ -47,9 +51,15 @@ AWS_SECRET_ACCESS_KEY=your-aws-secret-access-key
 AWS_BUCKET_NAME=your-bucket-name
 RESEND_API_KEY=your-resend-api-key
 EMAIL_FROM=Oriva <hello@your-verified-domain.example>
+GOOGLE_CLIENT_ID=your-google-oauth-client-id
+GOOGLE_CLIENT_SECRET=your-google-oauth-client-secret
+GOOGLE_CALLBACK_URL=http://localhost:4000/auth/google/callback
 ```
 
 Replace these example values with your own configuration. `.env` is excluded from Git.
+For Google sign-in, add `http://localhost:4000/auth/google/callback` to the OAuth
+client's authorized redirect URIs in Google Cloud Console. Never commit the
+Google client secret or other credentials.
 
 Redis settings are currently defined in `src/config/redis.ts`; they are not read from environment variables.
 
@@ -100,6 +110,44 @@ npm start
 ```
 
 The default base URL is `http://localhost:4000`.
+
+### 6. Run the full-stack app locally
+
+The frontend is a Vite app in `client/`. It sends `/api` requests through a
+development proxy to the API on port 4000. Start each process in a separate
+terminal from the project root:
+
+**Terminal 1 — Redis** (needed by the API queues and email worker):
+
+```bash
+redis-server
+```
+
+**Terminal 2 — API:**
+
+```bash
+npm run dev
+```
+
+**Terminal 3 — frontend:**
+
+```bash
+cd client
+npm run dev
+```
+
+Open the Vite URL printed in the terminal, normally
+`http://localhost:5173`. Keep the API and frontend terminals running while you
+use the app. Google sign-in also requires the OAuth settings above. To test
+password-reset and invitation emails, start the email worker in another
+project-root terminal:
+
+```bash
+npm run dev:worker
+```
+
+The worker needs the configured database, Redis, and Resend settings. Email
+delivery may be limited to the verified test recipient on a Resend test setup.
 
 Run the email worker in a separate terminal with `npm run dev:worker` during
 development, or `npm run worker` after building. `src/index.ts` starts only the
@@ -161,6 +209,12 @@ The former `/users` and `/users/:user_id` read/update/delete routes are retired.
 Apply migration `0009_password-reset-tokens` to the API and worker's database.
 Run Redis and the email worker with `DATABASE_URL`, `RESEND_API_KEY`,
 `EMAIL_FROM`, and `APP_ORIGIN` configured.
+
+**Development email limitation:** The current Resend setup only delivers to its
+single authorized test recipient. Requests for other addresses still receive
+the normal generic `202` response, but no email will arrive there until the
+sender/domain is verified and the Resend account is enabled to deliver to those
+recipients.
 
 Send a JSON body to `POST /auth/forgot-password`.
 
