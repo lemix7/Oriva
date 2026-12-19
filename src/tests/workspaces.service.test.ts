@@ -28,6 +28,8 @@ jest.unstable_mockModule("../repositories/workspace.repository.js", () => ({
   lockWorkspace: jest.fn(),
   updateWorkspaceMemberRole: jest.fn(),
   deleteWorkspaceMember: jest.fn(),
+  renameWorkspace: jest.fn<Repository["renameWorkspace"]>(),
+  deleteWorkspaceContents: jest.fn<Repository["deleteWorkspaceContents"]>(),
   demoteWorkspaceOwner: jest.fn(),
   promoteWorkspaceOwner: jest.fn(),
 }));
