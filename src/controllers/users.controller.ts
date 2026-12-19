@@ -114,7 +114,7 @@ export async function getProfilePictureController(req: Request, res: Response) {
   if (typeof userId !== "number" || !Number.isInteger(userId) || userId <= 0 || userId > 2147483647) {
     throw new AppError(401, "UNAUTHENTICATED", "Authentication required");
   }
-  const user = await userRepository.findUserProfileById(userId);
+  const user = await userRepository.findProfilePictureKeyById(userId);
   if (!user?.profile_pic_key) throw new AppError(404, "NOT_FOUND", "Profile picture not found");
   const object = await getProfilePicture(user.profile_pic_key);
   if (!object.Body) throw new AppError(404, "NOT_FOUND", "Profile picture not found");

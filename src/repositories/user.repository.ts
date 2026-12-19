@@ -50,8 +50,17 @@ export async function findUserProfileById(userId: number) {
       id: users.id,
       name: users.name,
       email: users.email,
-      profile_pic_key: users.profilePicKey,
     })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+
+  return user;
+}
+
+export async function findProfilePictureKeyById(userId: number) {
+  const [user] = await db
+    .select({ profile_pic_key: users.profilePicKey })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
