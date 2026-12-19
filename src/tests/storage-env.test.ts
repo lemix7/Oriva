@@ -9,6 +9,7 @@ jest.unstable_mockModule("@aws-sdk/client-s3", () => ({
   S3Client: class { send = send; },
   PutObjectCommand: class {},
   DeleteObjectCommand: class {},
+  GetObjectCommand: class {},
 }));
 
 beforeEach(() => {
