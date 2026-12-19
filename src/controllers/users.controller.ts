@@ -5,6 +5,7 @@ import emailQueue from "../queue/email.que.ts";
 import {
   uploadProfilePicture,
   deleteProfilePicture,
+  getProfilePicture,
 } from "../adapters/profile-pic-storage.adapter.ts";
 import { AppError } from "../shared/app-error.ts";
 import { editCurrentUserProfile } from "../services/user.service.ts";
@@ -89,6 +90,38 @@ export async function updateMeController(req: Request, res: Response) {
   });
 
   return res.status(200).json({ data: user });
+}
+
+export async function updateProfilePictureController(req: Request, res: Response) {
+  const userId = req.user && typeof req.user !== "string" ? req.user.userId : undefined;
+  if (typeof userId !== "number" || !Number.isInteger(userId) || userId <= 0 || userId > 2147483647) {
+    throw new AppError(401, "UNAUTHENTICATED", "Authentication required");
+  }
+  if (!req.file) throw new AppError(400, "VALIDATION_ERROR", "Choose a profile picture to upload");
+  const key = await uploadProfilePicture(req.file);
+  try {
+    const user = await userRepository.updateUserProfilePicture(userId, key);
+    if (!user) throw new AppError(404, "NOT_FOUND", "User not found");
+    return res.status(200).json({ data: user });
+  } catch (error) {
+    try { await deleteProfilePicture(key); } catch (cleanupError) { console.error("Could not clean up uploaded image:", cleanupError); }
+    throw error;
+  }
+}
+
+export async function getProfilePictureController(req: Request, res: Response) {
+  const userId = req.user && typeof req.user !== "string" ? req.user.userId : undefined;
+  if (typeof userId !== "number" || !Number.isInteger(userId) || userId <= 0 || userId > 2147483647) {
+    throw new AppError(401, "UNAUTHENTICATED", "Authentication required");
+  }
+  const user = await userRepository.findUserProfileById(userId);
+  if (!user?.profile_pic_key) throw new AppError(404, "NOT_FOUND", "Profile picture not found");
+  const object = await getProfilePicture(user.profile_pic_key);
+  if (!object.Body) throw new AppError(404, "NOT_FOUND", "Profile picture not found");
+  res.setHeader("Content-Type", object.ContentType || "application/octet-stream");
+  res.setHeader("Cache-Control", "private, max-age=300");
+  const bytes = await object.Body.transformToByteArray();
+  return res.status(200).send(Buffer.from(bytes));
 }
 
 export { createUser };

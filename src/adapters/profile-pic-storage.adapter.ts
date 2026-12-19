@@ -1,4 +1,4 @@
-import { PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { PutObjectCommand, DeleteObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
 import { randomUUID } from "node:crypto";
 import s3 from "../S3/s3.ts";
 import { requiredEnv } from "../config/env.ts";
@@ -36,4 +36,8 @@ export async function deleteProfilePicture(key: string): Promise<void> {
       Key: key,
     }),
   );
+}
+
+export async function getProfilePicture(key: string) {
+  return s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
 }

@@ -3,7 +3,7 @@ import projectBanner from './assets/project-banner.avif'
 import brandLogo from './assets/oriva-mark.svg'
 import './App.css'
 
-type Profile = { name?: string; email?: string }
+type Profile = { name?: string; email?: string; profile_pic_key?: string | null }
 type Workspace = { id: number; name: string; role: 'owner' | 'editor' | 'viewer' }
 type Project = { id: number; name: string; description: string | null; status: 'active' | 'inactive' | 'pending' | 'completed'; createdAt: string }
 type Task = { id: number; projectId: number; title: string; description: string | null; status: 'done' | 'cancelled' | 'on progress'; createdAt: string }
@@ -82,6 +82,7 @@ function App() {
   const [confirmPasswordVisible, setConfirmPasswordVisible] = useState(false)
   const [token, setToken] = useState<string | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
+  const [avatarUrl, setAvatarUrl] = useState('')
   const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>('login')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState(() => window.location.pathname === '/accept-invitation' ? 'Sign in or create an account with the email address that was invited.' : '')
@@ -120,6 +121,17 @@ function App() {
       .catch(() => { if (!cancelled) setProfile(null) })
     return () => { cancelled = true }
   }, [token])
+
+  useEffect(() => {
+    if (!token || !profile?.profile_pic_key) { setAvatarUrl(''); return }
+    let cancelled = false
+    let objectUrl = ''
+    fetch('/api/me/profile-picture', { credentials: 'include', headers: { Authorization: `Bearer ${token}` } })
+      .then((response) => { if (!response.ok) throw new Error('Picture unavailable'); return response.blob() })
+      .then((blob) => { if (!cancelled) { objectUrl = URL.createObjectURL(blob); setAvatarUrl(objectUrl) } })
+      .catch(() => { if (!cancelled) setAvatarUrl('') })
+    return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl) }
+  }, [token, profile?.profile_pic_key])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -179,7 +191,7 @@ function App() {
 
   if (window.location.pathname === '/reset-password') return <PasswordResetPage token={resetToken} />
   if (onInvitationPage && token) return <InvitationAcceptPage token={invitationToken} accessToken={token} />
-  if (token) return <Dashboard token={token} profile={profile} onSignOut={signOut} onProfileUpdate={setProfile} onPasswordChanged={finishPasswordChange} />
+  if (token) return <Dashboard token={token} profile={profile} avatarUrl={avatarUrl} onSignOut={signOut} onProfileUpdate={setProfile} onPasswordChanged={finishPasswordChange} />
 
   return (
     <main className="page-shell">
@@ -238,7 +250,7 @@ function App() {
   )
 }
 
-function Dashboard({ token, profile, onSignOut, onProfileUpdate, onPasswordChanged }: { token: string; profile: Profile | null; onSignOut: () => void; onProfileUpdate: (profile: Profile) => void; onPasswordChanged: () => void }) {
+function Dashboard({ token, profile, avatarUrl, onSignOut, onProfileUpdate, onPasswordChanged }: { token: string; profile: Profile | null; avatarUrl: string; onSignOut: () => void; onProfileUpdate: (profile: Profile) => void; onPasswordChanged: () => void }) {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([])
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [projects, setProjects] = useState<Project[]>([])
@@ -429,13 +441,13 @@ function Dashboard({ token, profile, onSignOut, onProfileUpdate, onPasswordChang
         </section>
         <button className="add-workspace sidebar-create-workspace" onClick={() => setModal('workspace')}><SidebarIcon name="plus" /> Create workspace</button>
         <div className="sidebar-bottom">
-          <button className={`user-chip ${view === 'settings' ? 'active' : ''}`} aria-current={view === 'settings' ? 'page' : undefined} aria-label="Open account settings" onClick={() => { setView('settings'); setSelectedProject(null); setError('') }}><span className="user-avatar">{firstName?.slice(0, 1).toUpperCase() || 'A'}</span><span className="user-chip-copy"><strong>{profile?.name || 'Your account'}</strong><small>{profile?.email || ''}</small></span><SidebarIcon name="settings" /></button>
+          <button className={`user-chip ${view === 'settings' ? 'active' : ''}`} aria-current={view === 'settings' ? 'page' : undefined} aria-label="Open account settings" onClick={() => { setView('settings'); setSelectedProject(null); setError('') }}><span className="user-avatar">{avatarUrl ? <img src={avatarUrl} alt="" /> : firstName?.slice(0, 1).toUpperCase() || 'A'}</span><span className="user-chip-copy"><strong>{profile?.name || 'Your account'}</strong><small>{profile?.email || ''}</small></span><SidebarIcon name="settings" /></button>
           <button className="signout-button" onClick={onSignOut}><SidebarIcon name="logout" /> Sign out</button>
         </div>
       </aside>
 
       <section className="dashboard-main">
-        <header className="dashboard-topbar"><div className="breadcrumb">{view === 'settings' ? 'Account' : view === 'people' ? 'Workspace' : activeSection === 'home' ? 'Home' : 'Workspace'} <span>/</span> <strong>{view === 'settings' ? 'Settings' : view === 'people' ? selectedWorkspace?.name || 'Overview' : activeSection === 'home' ? 'Overview' : selectedWorkspace?.name || 'Overview'}</strong></div><div className="topbar-actions"><button className="top-user" onClick={() => { setView('settings'); setSelectedProject(null); setError('') }} aria-label="Open account settings" title="Account settings">{firstName?.slice(0, 1).toUpperCase() || 'A'}</button></div></header>
+        <header className="dashboard-topbar"><div className="breadcrumb">{view === 'settings' ? 'Account' : view === 'people' ? 'Workspace' : activeSection === 'home' ? 'Home' : 'Workspace'} <span>/</span> <strong>{view === 'settings' ? 'Settings' : view === 'people' ? selectedWorkspace?.name || 'Overview' : activeSection === 'home' ? 'Overview' : selectedWorkspace?.name || 'Overview'}</strong></div><div className="topbar-actions"><button className="top-user" onClick={() => { setView('settings'); setSelectedProject(null); setError('') }} aria-label="Open account settings" title="Account settings">{avatarUrl ? <img src={avatarUrl} alt="" /> : firstName?.slice(0, 1).toUpperCase() || 'A'}</button></div></header>
         <div className="dashboard-content">
           {view === 'workspaces' ? <section className="workspace-directory"><div className="dashboard-welcome"><div><p className="eyebrow">YOUR TEAM SPACES</p><h1>Workspaces</h1><p className="dashboard-subtitle">Choose a workspace to see its projects and team.</p></div><button className="new-project-button" onClick={() => setModal('workspace')}><SidebarIcon name="plus" /> Create workspace</button></div>{error && <p className="dashboard-error" role="alert">{error}</p>}{filteredWorkspaces.length === 0 ? <div className="projects-empty"><strong>{workspaceSearch ? 'No matching workspaces' : 'No workspaces yet'}</strong><p>{workspaceSearch ? 'Try another search.' : 'Create a workspace to organize projects and teammates.'}</p>{!workspaceSearch && <button className="text-button" onClick={() => setModal('workspace')}>Create workspace</button>}</div> : <div className="workspace-directory-list">{filteredWorkspaces.map((workspace) => <button className={`workspace-directory-card ${workspace.id === selectedId ? 'selected' : ''}`} key={workspace.id} onClick={() => { setSelectedId(workspace.id); setView('dashboard'); setActiveSection('workspace'); setSelectedProject(null); setProjects([]); setTasks([]); setError('') }}><span className="workspace-directory-avatar" aria-hidden="true"><SidebarIcon name="folder" /></span><span className="workspace-directory-copy"><strong>{workspace.name}</strong><small>{workspace.role}</small></span><span className="workspace-directory-arrow">→</span></button>)}</div>}</section> : view === 'settings' ? <AccountSettings key={`${profile?.name || ''}-${profile?.email || ''}`} token={token} profile={profile} onProfileUpdate={onProfileUpdate} onPasswordChanged={onPasswordChanged} /> : view === 'people' && selectedWorkspace && selectedId ? <WorkspacePeople key={`${selectedWorkspace.id}-${selectedWorkspace.role}`} token={token} workspaceId={selectedId} workspaceName={selectedWorkspace.name} role={selectedWorkspace.role} onRoleChange={(role) => setWorkspaces((current) => current.map((workspace) => workspace.id === selectedId ? { ...workspace, role } : workspace))} /> : view === 'dashboard' && activeSection === 'home' ? <HomeOverview token={token} firstName={firstName} onOpenWorkspace={(workspace) => { setWorkspaces((current) => current.some((item) => item.id === workspace.id) ? current : [...current, workspace]); setSelectedId(workspace.id); setView('dashboard'); setActiveSection('workspace'); setSelectedProject(null); setProjects([]); setTasks([]); setError('') }} onCreateWorkspace={() => setModal('workspace')} /> : selectedProject ? <>
             <button className="back-projects" onClick={() => { setSelectedProject(null); setActiveSection('projects'); setTasks([]); setError('') }}>← Back to projects</button>
@@ -633,6 +645,44 @@ function AccountSettings({ token, profile, onProfileUpdate, onPasswordChanged }:
   const [profileError, setProfileError] = useState('')
   const [passwordError, setPasswordError] = useState('')
   const [profileNotice, setProfileNotice] = useState('')
+  const [pictureBusy, setPictureBusy] = useState(false)
+  const [pictureError, setPictureError] = useState('')
+  const [pictureNotice, setPictureNotice] = useState('')
+  const [pictureUrl, setPictureUrl] = useState('')
+
+  useEffect(() => {
+    if (!profile?.profile_pic_key) { setPictureUrl(''); return }
+    let objectUrl = ''
+    let cancelled = false
+    fetch('/api/me/profile-picture', { credentials: 'include', headers: { Authorization: `Bearer ${token}` } })
+      .then((response) => { if (!response.ok) throw new Error('Picture unavailable'); return response.blob() })
+      .then((blob) => { if (!cancelled) { objectUrl = URL.createObjectURL(blob); setPictureUrl(objectUrl) } })
+      .catch(() => { if (!cancelled) setPictureUrl('') })
+    return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl) }
+  }, [profile?.profile_pic_key, token])
+
+  async function uploadPicture(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (!file.type.startsWith('image/')) { setPictureError('Choose an image file.'); return }
+    if (file.size > 5 * 1024 * 1024) { setPictureError('Profile picture must be 5 MB or smaller.'); return }
+    setPictureBusy(true); setPictureError(''); setPictureNotice('')
+    try {
+      const body = new FormData()
+      body.append('profilePic', file)
+      const response = await fetch(`/api/me/profile-picture`, { method: 'PATCH', credentials: 'include', headers: { Authorization: `Bearer ${token}` }, body })
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({})) as ApiResponse
+        throw new Error(result.error?.message || 'Could not upload your profile picture.')
+      }
+      const result = await response.json() as { data: Profile }
+      onProfileUpdate(result.data)
+      setPictureUrl(URL.createObjectURL(file))
+      setPictureNotice('Your profile picture has been updated.')
+    } catch (err) { setPictureError(err instanceof Error ? err.message : 'Could not upload your profile picture.') }
+    finally { setPictureBusy(false) }
+  }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSavingProfile(true); setProfileError(''); setProfileNotice('')
@@ -659,6 +709,10 @@ function AccountSettings({ token, profile, onProfileUpdate, onPasswordChanged }:
     <div className="settings-heading"><p className="eyebrow">YOUR ACCOUNT</p><h1>Account settings</h1><p className="dashboard-subtitle">Manage your profile and sign-in details.</p></div>
     <form className="settings-card" onSubmit={saveProfile}>
       <div className="settings-card-heading"><div><h2>Profile</h2><p>Update the name and email associated with your account.</p></div><span className="settings-icon">◎</span></div>
+      {pictureUrl && <img className="profile-picture-preview" src={pictureUrl} alt="Your profile picture" />}
+      <label htmlFor="profile-picture">Profile picture</label><input id="profile-picture" type="file" accept="image/*" onChange={uploadPicture} disabled={pictureBusy} />
+      <p className="settings-help">Choose an image up to 5 MB.</p>
+      {pictureError && <p className="feedback error" role="alert">{pictureError}</p>}{pictureNotice && <p className="feedback success" role="status">{pictureNotice}</p>}
       <label htmlFor="profile-name">Name</label><input id="profile-name" value={name} onChange={(event) => setName(event.target.value)} minLength={5} maxLength={30} autoComplete="name" required />
       <label htmlFor="profile-email">Email address</label><input id="profile-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} autoComplete="email" required />
       {profileError && <p className="feedback error" role="alert">{profileError}</p>}{profileNotice && <p className="feedback success" role="status">{profileNotice}</p>}
