@@ -2,11 +2,31 @@
 
 A collaborative project and task management app with a React/Vite frontend and an Express, TypeScript, and PostgreSQL API. Oriva supports workspace-based projects and tasks, account authentication, profile updates, and background email through BullMQ and Resend.
 
+## UI screenshots
+
+Add two captures to `client/public/screenshots/` using sample data. Keep tokens,
+email addresses, and other personal information out of screenshots.
+
+### Home dashboard
+
+Capture the workspace and project/task totals, completion analytics, and recent
+tasks.
+
+<!-- Replace this note with: ![Oriva home dashboard](client/public/screenshots/dashboard.png) -->
+
+### Project details
+
+Capture a project summary and its task list with status controls.
+
+<!-- Replace this note with: ![Oriva project details](client/public/screenshots/project-details.png) -->
+
 ## Features
 
 - User registration with bcrypt password hashing and optional profile pictures.
 - JWT authentication with 15-minute access tokens and rotating seven-day refresh sessions.
+- Google sign-in and account linking.
 - Password changes and emailed password resets with expiring, single-use tokens.
+- A dashboard with workspace, project, and task analytics.
 - Create, read, update, and delete projects and tasks.
 - Project and task access scoped to workspace membership and roles.
 - Request body validation with VineJS.
