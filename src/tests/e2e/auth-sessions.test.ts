@@ -14,7 +14,11 @@ import { forgotPasswordIpLimit, resetPasswordLimit } from "../../middleware/pass
 
 const addEmailJob = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 jest.unstable_mockModule("../../queue/email.que.js", () => ({ default: { add: addEmailJob } }));
-jest.unstable_mockModule("../../adapters/profile-pic-storage.adapter.js", () => ({ uploadProfilePicture: jest.fn(), deleteProfilePicture: jest.fn() }));
+jest.unstable_mockModule("../../adapters/profile-pic-storage.adapter.js", () => ({
+  uploadProfilePicture: jest.fn(),
+  deleteProfilePicture: jest.fn(),
+  getProfilePicture: jest.fn(),
+}));
 const requestLog = jest.spyOn(console, "log").mockImplementation(() => {});
 const errorLog = jest.spyOn(console, "error").mockImplementation(() => {});
 const originalEnv = { DATABASE_URL: process.env.DATABASE_URL, SECRET_KEY: process.env.SECRET_KEY, APP_ORIGIN: process.env.APP_ORIGIN, NODE_ENV: process.env.NODE_ENV };

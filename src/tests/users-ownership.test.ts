@@ -20,6 +20,7 @@ jest.unstable_mockModule("../workers/email.worker.js", () => ({ default: {} }));
 jest.unstable_mockModule("../adapters/profile-pic-storage.adapter.js", () => ({
   uploadProfilePicture: jest.fn(),
   deleteProfilePicture: jest.fn(),
+  getProfilePicture: jest.fn(),
 }));
 jest.unstable_mockModule("dotenv", () => ({ default: { config: jest.fn() } }));
 

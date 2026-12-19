@@ -18,6 +18,7 @@ const deleteProfilePicture = jest.fn<(...args: unknown[]) => Promise<void>>();
 jest.unstable_mockModule("../../adapters/profile-pic-storage.adapter.js", () => ({
   uploadProfilePicture,
   deleteProfilePicture,
+  getProfilePicture: jest.fn(),
 }));
 
 const requestLog = jest.spyOn(console, "log").mockImplementation(() => {});
