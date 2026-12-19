@@ -41,7 +41,7 @@ test("invitation email uses the recipient, configured sender, token, and idempot
   expect(send).toHaveBeenCalledWith({
     from: "Oriva <invite@test.local>", to: "sara@test.local",
     subject: "You're invited to an Oriva workspace",
-    text: expect.stringContaining("Invitation token: test-only-token"),
+    text: expect.stringContaining("https://oriva.test/accept-invitation?token=test-only-token"),
   }, { idempotencyKey: "invite/7", signal: expect.any(AbortSignal) });
 });
 
