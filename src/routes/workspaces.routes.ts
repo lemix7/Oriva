@@ -2,7 +2,10 @@ import { Router } from "express";
 import {
   changeWorkspaceMemberRoleController,
   createWorkspaceController,
+  getWorkspaceDashboardController,
   getWorkspaceController,
+  updateWorkspaceController,
+  deleteWorkspaceController,
   listWorkspaceMembersController,
   listWorkspacesController,
   removeWorkspaceMemberController,
@@ -13,6 +16,7 @@ import { listWorkspacesValidator } from "../validators/workspaces-list.validator
 import validate from "../middleware/validate.ts";
 import messageProvider from "../validators/message-provider.ts";
 import { workspaceParamsValidator } from "../validators/workspaces-params.validator.ts";
+import { updateWorkspaceValidator } from "../validators/workspace-update.validator.ts";
 import { workspaceMembersListValidator } from "../validators/workspace-members-list.validator.ts";
 import { workspaceMemberParamsValidator } from "../validators/workspace-member-params.validator.ts";
 import { workspaceMemberRoleValidator } from "../validators/workspace-member-role.validator.ts";
@@ -59,6 +63,8 @@ import { workspaceProjectStatusParamsValidator } from "../validators/workspace-p
 
 const router = Router();
 
+router.get("/overview", getWorkspaceDashboardController);
+
 router.get(
   "/",
   validate(listWorkspacesValidator, messageProvider, "query"),
@@ -69,6 +75,19 @@ router.post(
   "/",
   validate(createWorkspaceValidator, messageProvider),
   createWorkspaceController,
+);
+
+router.patch(
+  "/:wid",
+  validate(workspaceParamsValidator, messageProvider, "params"),
+  validate(updateWorkspaceValidator, messageProvider),
+  updateWorkspaceController,
+);
+
+router.delete(
+  "/:wid",
+  validate(workspaceParamsValidator, messageProvider, "params"),
+  deleteWorkspaceController,
 );
 
 router.get(

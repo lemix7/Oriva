@@ -1,6 +1,6 @@
-import { workspaces, workspaceMembers, users } from "../db/schema.ts";
+import { workspaces, workspaceMembers, users, projects, tasks } from "../db/schema.ts";
 import { db } from "../db/index.ts";
-import { and, asc, eq, gt, ne } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, ne } from "drizzle-orm";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -77,6 +77,25 @@ export async function getWorkspaceById(workspaceId: number) {
     .limit(1);
 
   return workspace;
+}
+
+export async function renameWorkspace(tx: Transaction, workspaceId: number, name: string) {
+  const [workspace] = await tx.update(workspaces)
+    .set({ name, updatedAt: new Date() })
+    .where(eq(workspaces.id, workspaceId))
+    .returning({ id: workspaces.id, name: workspaces.name, updatedAt: workspaces.updatedAt });
+  return workspace;
+}
+
+export async function deleteWorkspaceContents(tx: Transaction, workspaceId: number) {
+  const projectRows = await tx.select({ id: projects.id }).from(projects).where(eq(projects.workspaceId, workspaceId));
+  const projectIds = projectRows.map((project) => project.id);
+  if (projectIds.length) {
+    await tx.delete(tasks).where(inArray(tasks.projectId, projectIds));
+    await tx.delete(projects).where(inArray(projects.id, projectIds));
+  }
+  const [deleted] = await tx.delete(workspaces).where(eq(workspaces.id, workspaceId)).returning({ id: workspaces.id });
+  return deleted;
 }
 
 export const MEMBER_PAGE_SIZE = 20;

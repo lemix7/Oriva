@@ -1,6 +1,20 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
 
 :root {
+  --canvas: #08090b;
+  --surface: #101114;
+  --surface-raised: #15171c;
+  --surface-hover: #1c2028;
+  --line: #292c33;
+  --text: #f3f4f6;
+  --muted: #a0a5ae;
+  --subtle: #858b96;
+  --accent: #4f8ee8;
+  --accent-hover: #3f80df;
+  --accent-light: #9cc4ff;
+  --radius-control: 8px;
+  --radius-card: 8px;
+  --focus-ring: 0 0 0 3px rgba(79, 142, 232, .28);
   font-family: 'DM Sans', sans-serif;
   color: #f4f2fb;
   background: #08090c;
@@ -18,4 +32,4 @@ body { margin: 0; min-width: 320px; min-height: 100vh; }
 button, input { font: inherit; }
 button { cursor: pointer; }
 a { color: inherit; }
-::selection { background: #8e64ff; color: #fff; }
+::selection { background: #3276d4; color: #fff; }
