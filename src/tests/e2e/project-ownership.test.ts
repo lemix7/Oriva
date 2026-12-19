@@ -18,6 +18,7 @@ jest.unstable_mockModule("../../queue/email.que.js", () => ({
 jest.unstable_mockModule("../../adapters/profile-pic-storage.adapter.js", () => ({
   uploadProfilePicture,
   deleteProfilePicture,
+  getProfilePicture: jest.fn(),
 }));
 
 let pool: Pool | undefined;

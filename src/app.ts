@@ -12,6 +12,8 @@ import {
   createUser,
   getMeController,
   updateMeController,
+  updateProfilePictureController,
+  getProfilePictureController,
 } from "./controllers/users.controller.ts";
 import {
   createUserValidator,
@@ -118,6 +120,8 @@ app.patch(
   changePasswordController,
 );
 app.get("/me", getMeController);
+app.get("/me/profile-picture", getProfilePictureController);
+app.patch("/me/profile-picture", parseProfile.single("profilePic"), updateProfilePictureController);
 app.patch(
   "/me",
   validate(updateCurrentUserValidator, messageProvider),
