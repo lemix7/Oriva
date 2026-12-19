@@ -4,21 +4,17 @@ A collaborative project and task management app with a React/Vite frontend and a
 
 ## UI screenshots
 
-Add two captures to `client/public/screenshots/` using sample data. Keep tokens,
-email addresses, and other personal information out of screenshots.
 
 ### Home dashboard
 
-Capture the workspace and project/task totals, completion analytics, and recent
-tasks.
+<img width="1344" height="876" alt="Screenshot 2026-12-19 at 5 30 02 PM" src="https://github.com/user-attachments/assets/179e77b0-86cf-4281-a968-2e4e36a66724" />
 
-<!-- Replace this note with: ![Oriva home dashboard](client/public/screenshots/dashboard.png) -->
+
 
 ### Project details
 
-Capture a project summary and its task list with status controls.
+<img width="1320" height="927" alt="Screenshot 2026-12-19 at 5 31 08 PM" src="https://github.com/user-attachments/assets/9efcbf56-58f2-4325-90f8-67f8c2e79092" />
 
-<!-- Replace this note with: ![Oriva project details](client/public/screenshots/project-details.png) -->
 
 ## Features
 
