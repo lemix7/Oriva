@@ -13,6 +13,8 @@ import {
   deleteWorkspaceMember,
   promoteWorkspaceOwner,
   demoteWorkspaceOwner,
+  renameWorkspace,
+  deleteWorkspaceContents,
 } from "../repositories/workspace.repository.ts";
 import { AppError } from "../shared/app-error.ts";
 import {
@@ -84,6 +86,29 @@ export async function getWorkspace(workspaceId: number, userId: number) {
   }
 
   return workspace;
+}
+
+export async function updateWorkspace(workspaceId: number, actorId: number, name: string) {
+  return db.transaction(async (tx) => {
+    const workspace = await lockWorkspace(tx, workspaceId);
+    const actor = await getWorkspaceMembership(workspaceId, actorId, tx);
+    if (!workspace || !actor) throw new AppError(404, "NOT_FOUND", "Workspace not found");
+    if (actor.role !== "owner") throw new AppError(403, "FORBIDDEN", "Only owners can edit workspaces");
+    const updated = await renameWorkspace(tx, workspaceId, name);
+    if (!updated) throw new AppError(404, "NOT_FOUND", "Workspace not found");
+    return updated;
+  });
+}
+
+export async function removeWorkspace(workspaceId: number, actorId: number) {
+  return db.transaction(async (tx) => {
+    const workspace = await lockWorkspace(tx, workspaceId);
+    const actor = await getWorkspaceMembership(workspaceId, actorId, tx);
+    if (!workspace || !actor) throw new AppError(404, "NOT_FOUND", "Workspace not found");
+    if (actor.role !== "owner") throw new AppError(403, "FORBIDDEN", "Only owners can delete workspaces");
+    const deleted = await deleteWorkspaceContents(tx, workspaceId);
+    if (!deleted) throw new AppError(404, "NOT_FOUND", "Workspace not found");
+  });
 }
 
 export async function listWorkspaceMembers(

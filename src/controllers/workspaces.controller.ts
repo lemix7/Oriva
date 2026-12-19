@@ -7,8 +7,52 @@ import {
   listWorkspaces,
   removeWorkspaceMember,
   transferWorkspaceOwnership,
+  updateWorkspace,
+  removeWorkspace,
 } from "../services/workspaces.service.ts";
+import { getUserDashboard } from "../services/dashboard.service.ts";
 import { AppError } from "../shared/app-error.ts";
+
+export async function getWorkspaceDashboardController(
+  req: Request,
+  res: Response,
+) {
+  const userId =
+    req.user && typeof req.user !== "string" ? req.user.userId : undefined;
+
+  if (
+    typeof userId !== "number" ||
+    !Number.isInteger(userId) ||
+    userId <= 0 ||
+    userId > 2147483647
+  ) {
+    throw new AppError(401, "UNAUTHENTICATED", "Authentication required");
+  }
+
+  const overview = await getUserDashboard(userId);
+  return res.status(200).json({ data: overview });
+}
+
+export async function updateWorkspaceController(req: Request, res: Response) {
+  const actorId = req.user && typeof req.user !== "string" ? req.user.userId : undefined;
+  if (typeof actorId !== "number" || !Number.isInteger(actorId) || actorId <= 0) {
+    throw new AppError(401, "UNAUTHENTICATED", "Authentication required");
+  }
+  const { wid } = res.locals.validatedParams;
+  const { name } = res.locals.validatedData;
+  const workspace = await updateWorkspace(wid, actorId, name);
+  return res.status(200).json({ data: workspace });
+}
+
+export async function deleteWorkspaceController(req: Request, res: Response) {
+  const actorId = req.user && typeof req.user !== "string" ? req.user.userId : undefined;
+  if (typeof actorId !== "number" || !Number.isInteger(actorId) || actorId <= 0) {
+    throw new AppError(401, "UNAUTHENTICATED", "Authentication required");
+  }
+  const { wid } = res.locals.validatedParams;
+  await removeWorkspace(wid, actorId);
+  return res.status(204).send();
+}
 
 export async function createWorkspaceController(req: Request, res: Response) {
   const userId =

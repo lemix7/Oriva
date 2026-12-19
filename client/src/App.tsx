@@ -1,11 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import projectBanner from './assets/project-banner.avif'
+import brandLogo from './assets/oriva-mark.svg'
 import './App.css'
 
 type Profile = { name?: string; email?: string }
 type Workspace = { id: number; name: string; role: 'owner' | 'editor' | 'viewer' }
 type Project = { id: number; name: string; description: string | null; status: 'active' | 'inactive' | 'pending' | 'completed'; createdAt: string }
 type Task = { id: number; projectId: number; title: string; description: string | null; status: 'done' | 'cancelled' | 'on progress'; createdAt: string }
+type WorkspaceOverview = Workspace & { projectCount: number; activeProjectCount: number; completedProjectCount: number; taskCount: number; inProgressTaskCount: number; completedTaskCount: number; cancelledTaskCount: number }
+type DashboardOverview = {
+  summary: { workspaceCount: number; projectCount: number; activeProjectCount: number; completedProjectCount: number; taskCount: number; inProgressTaskCount: number; completedTaskCount: number; cancelledTaskCount: number }
+  workspaces: WorkspaceOverview[]
+  recentProjects: { id: number; workspaceId: number; workspaceName: string; name: string; status: Project['status'] | null; createdAt: string | null }[]
+  recentTasks: { id: number; projectId: number; projectName: string; workspaceId: number; workspaceName: string; title: string; status: Task['status'] | null; createdAt: string | null }[]
+}
 type WorkspaceMember = { workspaceId: number; userId: number; name: string | null; role: Workspace['role'] }
 type WorkspaceInvitation = { id: number; email: string; role: 'editor' | 'viewer'; expiresAt: string; acceptedAt: string | null; revokedAt: string | null; createdAt: string }
 type ApiResponse = { token?: string; message?: string; data?: Profile; error?: { message?: string } }
@@ -32,6 +40,31 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 let refreshSessionPromise: Promise<ApiResponse> | null = null
 
+type SidebarIconName = 'home' | 'folder' | 'users' | 'search' | 'plus' | 'settings' | 'help' | 'logout'
+
+function SidebarIcon({ name }: { name: SidebarIconName }) {
+  return <svg className="sidebar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    {name === 'home' && <path d="M20 19v-8.5a1 1 0 0 0-.4-.8l-7-5.25a1 1 0 0 0-1.2 0l-7 5.25a1 1 0 0 0-.4.8V19a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
+    {name === 'folder' && <path d="M3 6a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.664.89l.812 1.22A2 2 0 0 0 13.07 7H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
+    {name === 'users' && <><circle cx="9" cy="9" r="4" stroke="currentColor" strokeWidth="2" /><path d="M16 19c0-3.314-3.134-6-7-6s-7 2.686-7 6m13-6a4 4 0 1 0-3-6.646M22 19c0-3.314-3.134-6-7-6-.807 0-2.103-.293-3-1.235" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></>}
+    {name === 'search' && <path d="m20 20-4.05-4.05m0 0a7 7 0 1 0-9.9-9.9 7 7 0 0 0 9.9 9.9z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
+    {name === 'plus' && <path d="M5 12h7m7 0h-7m0 0V5m0 7v7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
+    {name === 'settings' && <><path d="M14 21h-4l-.551-2.48a6.991 6.991 0 0 1-1.819-1.05l-2.424.763-2-3.464 1.872-1.718a7.055 7.055 0 0 1 0-2.1L3.206 9.232l2-3.464 2.424.763A6.992 6.992 0 0 1 9.45 5.48L10 3h4l.551 2.48a6.992 6.992 0 0 1 1.819 1.05l2.424-.763 2 3.464-1.872 1.718a7.05 7.05 0 0 1 0 2.1l1.872 1.718-2 3.464-2.424-.763a6.99 6.99 0 0 1-1.819 1.052L14 21z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /><circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="2" /></>}
+    {name === 'help' && <><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" /><path d="M12 12a2 2 0 1 0-2-2m2 5h.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></>}
+    {name === 'logout' && <path d="M15 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8m4-9-4-4m4 4-4 4m4-4H9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
+  </svg>
+}
+
+function PasswordVisibilityButton({ visible, onToggle }: { visible: boolean; onToggle: () => void }) {
+  return <button className="password-visibility" type="button" aria-label={visible ? 'Hide password' : 'Show password'} aria-pressed={visible} onClick={onToggle}>
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+      <path d="M2.5 12s3.2-6 9.5-6 9.5 6 9.5 6-3.2 6-9.5 6-9.5-6-9.5-6Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      <circle cx="12" cy="12" r="2.7" stroke="currentColor" strokeWidth="1.8" />
+      {!visible && <path d="m4 4 16 16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />}
+    </svg>
+  </button>
+}
+
 function refreshSessionOnce() {
   if (!refreshSessionPromise) {
     refreshSessionPromise = request<ApiResponse>('/auth/refresh', { method: 'POST' })
@@ -45,6 +78,8 @@ function App() {
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [passwordVisible, setPasswordVisible] = useState(false)
+  const [confirmPasswordVisible, setConfirmPasswordVisible] = useState(false)
   const [token, setToken] = useState<string | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>('login')
@@ -149,7 +184,7 @@ function App() {
   return (
     <main className="page-shell">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="Oriva home"><span className="brand-mark">o</span>oriva</a>
+        <a className="brand" href="/" aria-label="Oriva home"><span className="brand-mark"><img src={brandLogo} alt="" /></span>oriva</a>
         <span className="topbar-note">A calmer way to move work forward</span>
       </header>
 
@@ -157,8 +192,8 @@ function App() {
         <div className="story-panel">
           <img className="auth-banner" src={projectBanner} alt="Abstract blue geometric shapes" />
           <div className="banner-shade" />
-          <a className="brand banner-brand" href="/" aria-label="Oriva home"><span className="brand-mark">o</span>oriva</a>
-          <div className="banner-copy"><p>YOUR WORK, IN GOOD FLOW</p><h1>Make room for<br /><em>great work.</em></h1><span>Projects, people, and next steps — together in one thoughtful workspace.</span></div>
+          <a className="brand banner-brand" href="/" aria-label="Oriva home"><span className="brand-mark"><img src={brandLogo} alt="" /></span>oriva</a>
+          <div className="banner-copy"><h1>Turn plans into<br /><em>progress.</em></h1><span>Keep your projects, tasks, and team connected in one workspace.</span></div>
           <span className="banner-copyright">© 2026 Oriva</span>
         </div>
 
@@ -182,11 +217,11 @@ function App() {
                   {mode !== 'forgot' && <>
                     {mode === 'login' && <div className="password-label"><label htmlFor="password">Password</label><button type="button" className="text-button" onClick={() => { setMode('forgot'); setError(''); setNotice('') }}>Forgot password?</button></div>}
                     {mode === 'signup' && <label htmlFor="password">Password</label>}
-                    <input id="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder="At least 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required />
+                    <div className="password-input-wrap"><input id="password" type={passwordVisible ? 'text' : 'password'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder="At least 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required /><PasswordVisibilityButton visible={passwordVisible} onToggle={() => setPasswordVisible((value) => !value)} /></div>
                   </>}
                   {mode === 'signup' && <>
                     <label htmlFor="confirm-password">Confirm password</label>
-                    <input id="confirm-password" type="password" autoComplete="new-password" placeholder="Enter your password again" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} minLength={8} required />
+                    <div className="password-input-wrap"><input id="confirm-password" type={confirmPasswordVisible ? 'text' : 'password'} autoComplete="new-password" placeholder="Enter your password again" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} minLength={8} required /><PasswordVisibilityButton visible={confirmPasswordVisible} onToggle={() => setConfirmPasswordVisible((value) => !value)} /></div>
                   </>}
                   {error && <p className="feedback error" role="alert">{error}</p>}
                   {notice && <p className="feedback success" role="status">{notice}</p>}
@@ -197,7 +232,6 @@ function App() {
                 <p className="legal-note">By continuing, you agree to keep your team’s work in good hands.</p>
             </>
           </div>
-          <footer className="form-footer"><span>© 2026 Oriva</span><a href="mailto:support@oriva.app">Need help?</a></footer>
         </div>
       </section>
     </main>
@@ -213,9 +247,10 @@ function Dashboard({ token, profile, onSignOut, onProfileUpdate, onPasswordChang
   const [taskToDelete, setTaskToDelete] = useState<Task | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [modal, setModal] = useState<'workspace' | 'project' | 'editProject' | 'task' | 'editTask' | null>(null)
+  const [modal, setModal] = useState<'workspace' | 'editWorkspace' | 'project' | 'editProject' | 'task' | 'editTask' | null>(null)
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null)
   const [workspaceName, setWorkspaceName] = useState('')
+  const [workspaceToDelete, setWorkspaceToDelete] = useState<Workspace | null>(null)
   const [projectName, setProjectName] = useState('')
   const [projectDescription, setProjectDescription] = useState('')
   const [projectStatus, setProjectStatus] = useState<Project['status']>('active')
@@ -223,7 +258,9 @@ function Dashboard({ token, profile, onSignOut, onProfileUpdate, onPasswordChang
   const [taskDescription, setTaskDescription] = useState('')
   const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [saving, setSaving] = useState(false)
-  const [view, setView] = useState<'dashboard' | 'settings' | 'people'>('dashboard')
+  const [view, setView] = useState<'dashboard' | 'workspaces' | 'settings' | 'people'>('dashboard')
+  const [activeSection, setActiveSection] = useState<'home' | 'workspace' | 'projects'>('home')
+  const [workspaceSearch, setWorkspaceSearch] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -239,30 +276,54 @@ function Dashboard({ token, profile, onSignOut, onProfileUpdate, onPasswordChang
   }, [token])
 
   useEffect(() => {
-    if (!selectedId) return
+    if (!selectedId || view !== 'dashboard' || activeSection === 'home') return
     let cancelled = false
     request<{ data: Project[] }>(`/workspaces/${selectedId}/projects`, { headers: { Authorization: `Bearer ${token}` } })
       .then((result) => { if (!cancelled) setProjects(result.data) })
       .catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load projects.') })
     return () => { cancelled = true }
-  }, [selectedId, token])
+  }, [selectedId, token, view, activeSection])
 
   useEffect(() => {
-    if (!selectedId || !selectedProject) return
+    if (!selectedId || !selectedProject || view !== 'dashboard') return
     let cancelled = false
     request<{ data: Task[] }>(`/workspaces/${selectedId}/projects/${selectedProject.id}/tasks`, { headers: { Authorization: `Bearer ${token}` } })
       .then((result) => { if (!cancelled) setTasks(result.data) })
       .catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load tasks.') })
     return () => { cancelled = true }
-  }, [selectedId, selectedProject, token])
+  }, [selectedId, selectedProject, token, view])
 
   async function createWorkspace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaving(true); setError('')
     try {
       const result = await request<{ data: Workspace }>('/workspaces', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ name: workspaceName }) })
       const newWorkspace: Workspace = { id: result.data.id, name: result.data.name, role: 'owner' }
-      setWorkspaces((current) => [...current, newWorkspace]); setProjects([]); setTasks([]); setSelectedProject(null); setSelectedId(result.data.id); setWorkspaceName(''); setModal(null)
+      setWorkspaces((current) => [...current, newWorkspace]); setProjects([]); setTasks([]); setSelectedProject(null); setSelectedId(result.data.id); setView('dashboard'); setActiveSection('workspace'); setWorkspaceName(''); setModal(null)
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not create workspace.') }
+    finally { setSaving(false) }
+  }
+
+  async function updateWorkspace(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedId) return
+    setSaving(true); setError('')
+    try {
+      const result = await request<{ data: { id: number; name: string } }>(`/workspaces/${selectedId}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ name: workspaceName }) })
+      setWorkspaces((current) => current.map((workspace) => workspace.id === selectedId ? { ...workspace, name: result.data.name } : workspace))
+      setWorkspaceName(''); setModal(null)
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not rename workspace.') }
+    finally { setSaving(false) }
+  }
+
+  async function deleteWorkspace() {
+    if (!workspaceToDelete) return
+    setSaving(true); setError('')
+    try {
+      await request(`/workspaces/${workspaceToDelete.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
+      const remaining = workspaces.filter((workspace) => workspace.id !== workspaceToDelete.id)
+      setWorkspaces(remaining); setWorkspaceToDelete(null); setSelectedProject(null); setProjects([]); setTasks([])
+      if (selectedId === workspaceToDelete.id) { setSelectedId(remaining[0]?.id ?? null); setView('workspaces'); setActiveSection('workspace') }
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not delete workspace.') }
     finally { setSaving(false) }
   }
 
@@ -344,32 +405,47 @@ function Dashboard({ token, profile, onSignOut, onProfileUpdate, onPasswordChang
 
   const selectedWorkspace = workspaces.find((workspace) => workspace.id === selectedId)
   const firstName = profile?.name?.split(' ')[0]
+  const filteredWorkspaces = workspaces.filter((workspace) => workspace.name.toLowerCase().includes(workspaceSearch.trim().toLowerCase()))
+
+  function showWorkspace() {
+    setView('workspaces')
+    setActiveSection('workspace')
+    setSelectedProject(null)
+    setTasks([])
+  }
 
   return (
     <main className="dashboard-shell">
       <aside className="sidebar">
-        <a className="brand" href="/" aria-label="Oriva home"><span className="brand-mark">o</span>oriva</a>
-        <div className="sidebar-label">YOUR WORKSPACES</div>
-        <nav className="workspace-nav" aria-label="Workspaces">
-          {workspaces.map((workspace) => <button key={workspace.id} className={`workspace-link ${workspace.id === selectedId ? 'selected' : ''}`} onClick={() => { setSelectedId(workspace.id); setSelectedProject(null); setProjects([]); setTasks([]); setError('') }}><span className="workspace-avatar">{workspace.name.slice(0, 1).toUpperCase()}</span><span className="workspace-link-name">{workspace.name}</span></button>)}
-        </nav>
-        {selectedId && <button className={`people-nav-link ${view === 'people' ? 'active' : ''}`} onClick={() => { setView(view === 'people' ? 'dashboard' : 'people'); setSelectedProject(null); setError('') }}><span>♧</span> Members & invitations</button>}
-        <button className="add-workspace" onClick={() => setModal('workspace')}><span>＋</span> Add workspace</button>
-        <div className="sidebar-bottom"><div className="user-chip"><span className="user-avatar">{firstName?.slice(0, 1).toUpperCase() || 'A'}</span><span><strong>{profile?.name || 'Your account'}</strong><small>{profile?.email || ''}</small></span></div><button className={`account-settings-link ${view === 'settings' ? 'active' : ''}`} aria-current={view === 'settings' ? 'page' : undefined} onClick={() => { setView(view === 'settings' ? 'dashboard' : 'settings'); setSelectedProject(null); setError('') }}><span className="account-settings-icon" aria-hidden="true">⚙</span><span>Account settings</span><span className="account-settings-arrow" aria-hidden="true">›</span></button><button className="signout-button" onClick={onSignOut}>Sign out</button></div>
+        <a className="brand" href="/" aria-label="Oriva home"><span className="brand-mark"><img src={brandLogo} alt="" /></span>oriva</a>
+        <label className="sidebar-search"><SidebarIcon name="search" /><input aria-label="Search workspaces" placeholder="Search workspaces" value={workspaceSearch} onFocus={showWorkspace} onChange={(event) => { setWorkspaceSearch(event.target.value); setView('workspaces'); setActiveSection('workspace') }} /></label>
+        <section className="sidebar-group">
+          <div className="sidebar-label">WORKFLOW</div>
+          <nav className="sidebar-navigation" aria-label="Workflow">
+            <button className={`sidebar-nav-link ${view === 'dashboard' && !selectedProject && activeSection === 'home' ? 'active' : ''}`} aria-current={view === 'dashboard' && !selectedProject && activeSection === 'home' ? 'page' : undefined} onClick={() => { setView('dashboard'); setActiveSection('home'); setSelectedProject(null); setTasks([]); setError('') }}><SidebarIcon name="home" />Home</button>
+            <button className={`sidebar-nav-link ${view === 'workspaces' || view === 'dashboard' && activeSection === 'workspace' ? 'active' : ''}`} aria-current={view === 'workspaces' || view === 'dashboard' && activeSection === 'workspace' ? 'page' : undefined} onClick={showWorkspace}><SidebarIcon name="folder" />Workspace</button>
+            {selectedId && <button className={`sidebar-nav-link ${view === 'people' ? 'active' : ''}`} aria-current={view === 'people' ? 'page' : undefined} onClick={() => { setView(view === 'people' ? 'dashboard' : 'people'); setSelectedProject(null); setActiveSection('workspace'); setError('') }}><SidebarIcon name="users" />Collaborators</button>}
+          </nav>
+        </section>
+        <button className="add-workspace sidebar-create-workspace" onClick={() => setModal('workspace')}><SidebarIcon name="plus" /> Create workspace</button>
+        <div className="sidebar-bottom">
+          <button className={`user-chip ${view === 'settings' ? 'active' : ''}`} aria-current={view === 'settings' ? 'page' : undefined} aria-label="Open account settings" onClick={() => { setView('settings'); setSelectedProject(null); setError('') }}><span className="user-avatar">{firstName?.slice(0, 1).toUpperCase() || 'A'}</span><span className="user-chip-copy"><strong>{profile?.name || 'Your account'}</strong><small>{profile?.email || ''}</small></span><SidebarIcon name="settings" /></button>
+          <button className="signout-button" onClick={onSignOut}><SidebarIcon name="logout" /> Sign out</button>
+        </div>
       </aside>
 
       <section className="dashboard-main">
-        <header className="dashboard-topbar"><div className="breadcrumb">Workspace <span>/</span> <strong>{selectedWorkspace?.name || 'Overview'}</strong></div><div className="topbar-actions"><span className="online-dot" /> All changes saved <button className="top-user" onClick={onSignOut} aria-label="Sign out">{firstName?.slice(0, 1).toUpperCase() || 'A'}</button></div></header>
+        <header className="dashboard-topbar"><div className="breadcrumb">{view === 'settings' ? 'Account' : view === 'people' ? 'Workspace' : activeSection === 'home' ? 'Home' : 'Workspace'} <span>/</span> <strong>{view === 'settings' ? 'Settings' : view === 'people' ? selectedWorkspace?.name || 'Overview' : activeSection === 'home' ? 'Overview' : selectedWorkspace?.name || 'Overview'}</strong></div><div className="topbar-actions"><button className="top-user" onClick={() => { setView('settings'); setSelectedProject(null); setError('') }} aria-label="Open account settings" title="Account settings">{firstName?.slice(0, 1).toUpperCase() || 'A'}</button></div></header>
         <div className="dashboard-content">
-          {view === 'settings' ? <AccountSettings key={`${profile?.name || ''}-${profile?.email || ''}`} token={token} profile={profile} onProfileUpdate={onProfileUpdate} onPasswordChanged={onPasswordChanged} /> : view === 'people' && selectedWorkspace && selectedId ? <WorkspacePeople key={`${selectedWorkspace.id}-${selectedWorkspace.role}`} token={token} workspaceId={selectedId} workspaceName={selectedWorkspace.name} role={selectedWorkspace.role} onRoleChange={(role) => setWorkspaces((current) => current.map((workspace) => workspace.id === selectedId ? { ...workspace, role } : workspace))} /> : selectedProject ? <>
-            <button className="back-projects" onClick={() => { setSelectedProject(null); setTasks([]); setError('') }}>← Back to projects</button>
-            <div className="dashboard-welcome project-detail-welcome"><div><p className="eyebrow">{selectedWorkspace?.name || 'WORKSPACE'} / PROJECT</p><h1>{selectedProject.name}</h1><p className="dashboard-subtitle">{selectedProject.description || 'Keep the next steps clear and moving.'}</p></div><div className="project-detail-actions">{selectedWorkspace?.role !== 'viewer' && <><button className="subtle-button" onClick={() => { setProjectName(selectedProject.name); setProjectDescription(selectedProject.description || ''); setProjectStatus(selectedProject.status); setModal('editProject') }}>Edit project</button><button className="new-project-button" onClick={() => setModal('task')}><span>＋</span> New task</button></>}{selectedWorkspace?.role === 'owner' && <button className="outline-danger-button" onClick={() => { setProjectToDelete(selectedProject); setError('') }}>Delete project</button>}</div></div>
+          {view === 'workspaces' ? <section className="workspace-directory"><div className="dashboard-welcome"><div><p className="eyebrow">YOUR TEAM SPACES</p><h1>Workspaces</h1><p className="dashboard-subtitle">Choose a workspace to see its projects and team.</p></div><button className="new-project-button" onClick={() => setModal('workspace')}><SidebarIcon name="plus" /> Create workspace</button></div>{error && <p className="dashboard-error" role="alert">{error}</p>}{filteredWorkspaces.length === 0 ? <div className="projects-empty"><strong>{workspaceSearch ? 'No matching workspaces' : 'No workspaces yet'}</strong><p>{workspaceSearch ? 'Try another search.' : 'Create a workspace to organize projects and teammates.'}</p>{!workspaceSearch && <button className="text-button" onClick={() => setModal('workspace')}>Create workspace</button>}</div> : <div className="workspace-directory-list">{filteredWorkspaces.map((workspace) => <button className={`workspace-directory-card ${workspace.id === selectedId ? 'selected' : ''}`} key={workspace.id} onClick={() => { setSelectedId(workspace.id); setView('dashboard'); setActiveSection('workspace'); setSelectedProject(null); setProjects([]); setTasks([]); setError('') }}><span className="workspace-directory-avatar" aria-hidden="true"><SidebarIcon name="folder" /></span><span className="workspace-directory-copy"><strong>{workspace.name}</strong><small>{workspace.role}</small></span><span className="workspace-directory-arrow">→</span></button>)}</div>}</section> : view === 'settings' ? <AccountSettings key={`${profile?.name || ''}-${profile?.email || ''}`} token={token} profile={profile} onProfileUpdate={onProfileUpdate} onPasswordChanged={onPasswordChanged} /> : view === 'people' && selectedWorkspace && selectedId ? <WorkspacePeople key={`${selectedWorkspace.id}-${selectedWorkspace.role}`} token={token} workspaceId={selectedId} workspaceName={selectedWorkspace.name} role={selectedWorkspace.role} onRoleChange={(role) => setWorkspaces((current) => current.map((workspace) => workspace.id === selectedId ? { ...workspace, role } : workspace))} /> : view === 'dashboard' && activeSection === 'home' ? <HomeOverview token={token} firstName={firstName} onOpenWorkspace={(workspace) => { setWorkspaces((current) => current.some((item) => item.id === workspace.id) ? current : [...current, workspace]); setSelectedId(workspace.id); setView('dashboard'); setActiveSection('workspace'); setSelectedProject(null); setProjects([]); setTasks([]); setError('') }} onCreateWorkspace={() => setModal('workspace')} /> : selectedProject ? <>
+            <button className="back-projects" onClick={() => { setSelectedProject(null); setActiveSection('projects'); setTasks([]); setError('') }}>← Back to projects</button>
+            <div className="dashboard-welcome project-detail-welcome"><div><h1>{selectedProject.name}</h1><p className="dashboard-subtitle">{selectedProject.description || 'Keep the next steps clear and moving.'}</p></div><div className="project-detail-actions">{selectedWorkspace?.role !== 'viewer' && <><button className="subtle-button" onClick={() => { setProjectName(selectedProject.name); setProjectDescription(selectedProject.description || ''); setProjectStatus(selectedProject.status); setModal('editProject') }}>Edit project</button><button className="new-project-button" onClick={() => setModal('task')}><span>＋</span> New task</button></>}{selectedWorkspace?.role === 'owner' && <button className="outline-danger-button" onClick={() => { setProjectToDelete(selectedProject); setError('') }}>Delete project</button>}</div></div>
             {error && <p className="dashboard-error" role="alert">{error}</p>}
             <div className="task-summary"><article><span>ALL TASKS</span><strong>{tasks.length}</strong></article><article><span>IN PROGRESS</span><strong>{tasks.filter((task) => task.status === 'on progress').length}</strong></article><article><span>DONE</span><strong>{tasks.filter((task) => task.status === 'done').length}</strong></article></div>
             <div className="section-heading task-section-heading"><div><p className="eyebrow">PROJECT WORK</p><h2>Tasks</h2></div><span className="project-count">{tasks.length} total</span></div>
-            {tasks.length === 0 ? <div className="projects-empty"><span className="empty-project-icon">✓</span><div><strong>No tasks yet</strong><p>Add the first task to break this project into clear next steps.</p></div>{selectedWorkspace?.role !== 'viewer' && <button className="text-button" onClick={() => setModal('task')}>Add task</button>}</div> : <div className="task-list">{tasks.map((task) => <article className="task-list-row" key={task.id}><span className={`task-status-mark task-${task.status.replace(' ', '-')}`}>{task.status === 'done' ? '✓' : task.status === 'cancelled' ? '×' : '·'}</span><div className="task-copy"><strong>{task.title}</strong><p>{task.description || 'No task details'}</p></div><select aria-label={`Status for ${task.title}`} value={task.status} disabled={selectedWorkspace?.role === 'viewer'} onChange={(event) => updateTaskStatus(task, event.target.value as Task['status'])}><option value="on progress">In progress</option><option value="done">Done</option><option value="cancelled">Cancelled</option></select>{selectedWorkspace?.role !== 'viewer' && <><button className="edit-task" aria-label={`Edit ${task.title}`} onClick={() => { setEditingTask(task); setTaskTitle(task.title); setTaskDescription(task.description || ''); setError(''); setModal('editTask') }}>Edit</button><button className="delete-task" aria-label={`Delete ${task.title}`} onClick={() => { setTaskToDelete(task); setError('') }}>×</button></>}</article>)}</div>}
+            {tasks.length === 0 ? <div className="projects-empty"><span className="empty-project-icon">✓</span><div><strong>No tasks yet</strong><p>Add the first task to break this project into clear next steps.</p></div>{selectedWorkspace?.role !== 'viewer' && <button className="text-button" onClick={() => setModal('task')}>Add task</button>}</div> : <div className="task-list">{tasks.map((task) => <article className="task-list-row" key={task.id}><span className={`task-status-mark task-${task.status.replace(' ', '-')}`}>{task.status === 'done' ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg> : task.status === 'cancelled' ? <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.7" /><path d="m9 9 6 6m0-6-6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg> : <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.7" /><path d="M12 7v5l3 2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}</span><div className="task-copy"><strong>{task.title}</strong><p>{task.description || 'No task details'}</p></div><select className={`task-status-select task-status-${task.status.replace(' ', '-')}`} aria-label={`Status for ${task.title}`} value={task.status} disabled={selectedWorkspace?.role === 'viewer'} onChange={(event) => updateTaskStatus(task, event.target.value as Task['status'])}><option value="on progress">In progress</option><option value="done">Done</option><option value="cancelled">Cancelled</option></select>{selectedWorkspace?.role !== 'viewer' && <><button className="edit-task" aria-label={`Edit ${task.title}`} onClick={() => { setEditingTask(task); setTaskTitle(task.title); setTaskDescription(task.description || ''); setError(''); setModal('editTask') }}>Edit</button><button className="delete-task" aria-label={`Delete ${task.title}`} title="Delete task" onClick={() => { setTaskToDelete(task); setError('') }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg></button></>}</article>)}</div>}
           </> : <>
-          <div className="dashboard-welcome"><div><p className="eyebrow">YOUR TEAM’S HOME BASE</p><h1>{firstName ? `Good to see you, ${firstName}.` : 'Welcome to Oriva.'}</h1><p className="dashboard-subtitle">A clear view of what your team is moving forward.</p></div>{selectedId && <button className="new-project-button" onClick={() => setModal('project')}><span>＋</span> New project</button>}</div>
+          <div className="dashboard-welcome"><div><p className="eyebrow">YOUR TEAM’S HOME BASE</p><h1>{firstName ? `Good to see you, ${firstName}.` : 'Welcome to Oriva.'}</h1><p className="dashboard-subtitle">A clear view of what your team is moving forward.</p></div>{selectedId && <div className="workspace-actions">{selectedWorkspace?.role === 'owner' && <><button className="subtle-button" onClick={() => { setWorkspaceName(selectedWorkspace.name); setModal('editWorkspace') }}>Edit workspace</button><button className="outline-danger-button" onClick={() => setWorkspaceToDelete(selectedWorkspace)}>Delete workspace</button></>}{selectedWorkspace?.role !== 'viewer' && <button className="new-project-button" onClick={() => setModal('project')}><span>＋</span> New project</button>}</div>}</div>
 
           {error && <p className="dashboard-error" role="alert">{error}</p>}
           {loading ? <div className="dashboard-loading">Loading your workspaces…</div> : workspaces.length === 0 ? (
@@ -377,19 +453,90 @@ function Dashboard({ token, profile, onSignOut, onProfileUpdate, onPasswordChang
           ) : (
             <>
               <div className="overview-stats"><article><span>WORKSPACE</span><strong>{selectedWorkspace?.name}</strong><small>Your shared place to plan and deliver</small></article><article><span>YOUR ROLE</span><strong className="role-value">{selectedWorkspace?.role || 'member'}</strong><small>Access level in this workspace</small></article><article><span>PROJECTS</span><strong>{projects.length}</strong><small>{projects.length === 1 ? 'Project in this workspace' : 'Projects in this workspace'}</small></article></div>
-              <div className="section-heading"><div><p className="eyebrow">PLAN AND TRACK</p><h2>Projects</h2></div>{selectedWorkspace && <span className="project-count">{projects.length} total</span>}</div>
-              {projects.length === 0 ? <div className="projects-empty"><span className="empty-project-icon">↗</span><div><strong>Nothing on the board yet</strong><p>Create a project to give your team a shared goal to work toward.</p></div><button className="text-button" onClick={() => setModal('project')}>Create project</button></div> : <div className="project-grid">{projects.map((project) => <button className="project-card project-card-button" key={project.id} onClick={() => { setSelectedProject(project); setTasks([]); setError('') }}><div className="project-card-top"><span className={`status-pill status-${project.status}`}>{project.status}</span><span className="project-dots">•••</span></div><h3>{project.name}</h3><p>{project.description || 'No description yet. Add a short note about this project.'}</p><div className="project-card-footer"><span>PROJECT {String(project.id).padStart(3, '0')}</span><span>{new Date(project.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></div></button>)}</div>}
+              <div id="projects-section" className="section-heading"><div><p className="eyebrow">PLAN AND TRACK</p><h2>Projects</h2></div>{selectedWorkspace && <span className="project-count">{projects.length} total</span>}</div>
+              {projects.length === 0 ? <div className="projects-empty"><span className="empty-project-icon">↗</span><div><strong>Nothing on the board yet</strong><p>Create a project to give your team a shared goal to work toward.</p></div><button className="text-button" onClick={() => setModal('project')}>Create project</button></div> : <div className="project-grid">{projects.map((project) => <button className="project-card project-card-button" key={project.id} onClick={() => { setSelectedProject(project); setActiveSection('projects'); setTasks([]); setError('') }}><div className="project-card-top"><span className={`status-pill status-${project.status}`}>{project.status}</span><span className="project-dots">•••</span></div><h3>{project.name}</h3><p>{project.description || 'No description yet. Add a short note about this project.'}</p><div className="project-card-footer"><span>PROJECT {String(project.id).padStart(3, '0')}</span><span>{new Date(project.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></div></button>)}</div>}
             </>
           )}
           </>}
         </div>
       </section>
 
-      {modal && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setModal(null); setEditingTask(null) } }}><form className="modal-card" onSubmit={modal === 'workspace' ? createWorkspace : modal === 'project' ? createProject : modal === 'editProject' ? updateProject : modal === 'editTask' ? updateTask : createTask}><button className="modal-close" type="button" aria-label="Close" onClick={() => { setModal(null); setEditingTask(null) }}>×</button><p className="eyebrow">{modal === 'workspace' ? 'MAKE SPACE FOR THE TEAM' : modal === 'task' ? 'A CLEAR NEXT STEP' : modal === 'editTask' ? 'UPDATE TASK DETAILS' : modal === 'editProject' ? 'UPDATE PROJECT DETAILS' : 'START SOMETHING NEW'}</p><h2>{modal === 'workspace' ? 'Create a workspace' : modal === 'task' ? 'Add a task' : modal === 'editTask' ? 'Edit task' : modal === 'editProject' ? 'Edit project' : 'Create a project'}</h2><p className="form-description">{modal === 'workspace' ? 'A workspace brings your team and projects together.' : modal === 'task' || modal === 'editTask' ? `${modal === 'task' ? 'Add a task to' : 'Update a task in'} ${selectedProject?.name || 'this project'}.` : modal === 'editProject' ? 'Update the project details for your team.' : `Add a project to ${selectedWorkspace?.name || 'your workspace'}.`}</p><label htmlFor="item-name">{modal === 'workspace' ? 'Workspace name' : modal === 'task' || modal === 'editTask' ? 'Task title' : 'Project name'}</label><input id="item-name" autoFocus value={modal === 'workspace' ? workspaceName : modal === 'task' || modal === 'editTask' ? taskTitle : projectName} onChange={(event) => modal === 'workspace' ? setWorkspaceName(event.target.value) : modal === 'task' || modal === 'editTask' ? setTaskTitle(event.target.value) : setProjectName(event.target.value)} minLength={modal === 'workspace' ? 1 : modal === 'task' || modal === 'editTask' ? 3 : 3} maxLength={modal === 'task' || modal === 'editTask' ? 50 : 100} required placeholder={modal === 'workspace' ? 'e.g. Product team' : modal === 'task' || modal === 'editTask' ? 'e.g. Review the homepage' : 'e.g. Website refresh'} />{modal !== 'workspace' && <><label htmlFor="project-description">Description <span className="optional-label">Optional</span></label><textarea id="project-description" maxLength={255} value={modal === 'task' || modal === 'editTask' ? taskDescription : projectDescription} onChange={(event) => modal === 'task' || modal === 'editTask' ? setTaskDescription(event.target.value) : setProjectDescription(event.target.value)} placeholder={modal === 'task' || modal === 'editTask' ? 'Add a little context for this task.' : 'What does this project aim to achieve?'} /></>}{modal === 'project' || modal === 'editProject' ? <><label htmlFor="project-status">Status</label><select id="project-status" value={projectStatus} onChange={(event) => setProjectStatus(event.target.value as Project['status'])}><option value="active">Active</option><option value="pending">Pending</option><option value="completed">Completed</option><option value="inactive">Inactive</option></select></> : null}{error && <p className="feedback error" role="alert">{error}</p>}<button className="primary-button" disabled={saving}>{saving ? 'Saving…' : modal === 'workspace' ? 'Create workspace' : modal === 'task' ? 'Add task' : modal === 'editTask' || modal === 'editProject' ? 'Save changes' : 'Create project'}<span>↗</span></button></form></div>}
+      {modal && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setModal(null); setEditingTask(null) } }}><form className="modal-card" onSubmit={modal === 'workspace' ? createWorkspace : modal === 'editWorkspace' ? updateWorkspace : modal === 'project' ? createProject : modal === 'editProject' ? updateProject : modal === 'editTask' ? updateTask : createTask}><button className="modal-close" type="button" aria-label="Close" onClick={() => { setModal(null); setEditingTask(null) }}>×</button><p className="eyebrow">{modal === 'workspace' ? 'MAKE SPACE FOR THE TEAM' : modal === 'editWorkspace' ? 'WORKSPACE SETTINGS' : modal === 'task' ? 'A CLEAR NEXT STEP' : modal === 'editTask' ? 'UPDATE TASK DETAILS' : modal === 'editProject' ? 'UPDATE PROJECT DETAILS' : 'START SOMETHING NEW'}</p><h2>{modal === 'workspace' ? 'Create a workspace' : modal === 'editWorkspace' ? 'Edit workspace' : modal === 'task' ? 'Add a task' : modal === 'editTask' ? 'Edit task' : modal === 'editProject' ? 'Edit project' : 'Create a project'}</h2><p className="form-description">{modal === 'workspace' || modal === 'editWorkspace' ? 'A workspace brings your team and projects together.' : modal === 'task' || modal === 'editTask' ? `${modal === 'task' ? 'Add a task to' : 'Update a task in'} ${selectedProject?.name || 'this project'}.` : modal === 'editProject' ? 'Update the project details for your team.' : `Add a project to ${selectedWorkspace?.name || 'your workspace'}.`}</p><label htmlFor="item-name">{modal === 'workspace' || modal === 'editWorkspace' ? 'Workspace name' : modal === 'task' || modal === 'editTask' ? 'Task title' : 'Project name'}</label><input id="item-name" autoFocus value={modal === 'workspace' || modal === 'editWorkspace' ? workspaceName : modal === 'task' || modal === 'editTask' ? taskTitle : projectName} onChange={(event) => modal === 'workspace' || modal === 'editWorkspace' ? setWorkspaceName(event.target.value) : modal === 'task' || modal === 'editTask' ? setTaskTitle(event.target.value) : setProjectName(event.target.value)} minLength={modal === 'workspace' || modal === 'editWorkspace' ? 1 : modal === 'task' || modal === 'editTask' ? 3 : 3} maxLength={modal === 'task' || modal === 'editTask' ? 50 : 100} required placeholder={modal === 'workspace' || modal === 'editWorkspace' ? 'e.g. Product team' : modal === 'task' || modal === 'editTask' ? 'e.g. Review the homepage' : 'e.g. Website refresh'} />{modal !== 'workspace' && <><label htmlFor="project-description">Description <span className="optional-label">Optional</span></label><textarea id="project-description" maxLength={255} value={modal === 'task' || modal === 'editTask' ? taskDescription : projectDescription} onChange={(event) => modal === 'task' || modal === 'editTask' ? setTaskDescription(event.target.value) : setProjectDescription(event.target.value)} placeholder={modal === 'task' || modal === 'editTask' ? 'Add a little context for this task.' : 'What does this project aim to achieve?'} /></>}{modal === 'project' || modal === 'editProject' ? <><label htmlFor="project-status">Status</label><select id="project-status" value={projectStatus} onChange={(event) => setProjectStatus(event.target.value as Project['status'])}><option value="active">Active</option><option value="pending">Pending</option><option value="completed">Completed</option><option value="inactive">Inactive</option></select></> : null}{error && <p className="feedback error" role="alert">{error}</p>}<button className="primary-button" disabled={saving}>{saving ? 'Saving…' : modal === 'workspace' ? 'Create workspace' : modal === 'editWorkspace' ? 'Save workspace' : modal === 'task' ? 'Add task' : modal === 'editTask' || modal === 'editProject' ? 'Save changes' : 'Create project'}<span>↗</span></button></form></div>}
+      {workspaceToDelete && <div className="modal-backdrop confirm-backdrop" role="presentation"><section className="modal-card confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="delete-workspace-title" aria-describedby="delete-workspace-description"><div className="confirm-icon">!</div><p className="eyebrow">PLEASE CONFIRM</p><h2 id="delete-workspace-title">Delete this workspace?</h2><p id="delete-workspace-description" className="form-description">“{workspaceToDelete.name}” and its projects and tasks will be permanently deleted. This cannot be undone.</p>{error && <p className="feedback error" role="alert">{error}</p>}<div className="confirm-actions"><button className="cancel-button" type="button" autoFocus onClick={() => { setWorkspaceToDelete(null); setError('') }}>Keep workspace</button><button className="danger-button" type="button" disabled={saving} onClick={deleteWorkspace}>{saving ? 'Deleting…' : 'Delete workspace'}</button></div></section></div>}
       {taskToDelete && <div className="modal-backdrop confirm-backdrop" role="presentation"><section className="modal-card confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="delete-task-title" aria-describedby="delete-task-description"><div className="confirm-icon">!</div><p className="eyebrow">PLEASE CONFIRM</p><h2 id="delete-task-title">Delete this task?</h2><p id="delete-task-description" className="form-description">“{taskToDelete.title}” will be permanently removed from this project.</p>{error && <p className="feedback error" role="alert">{error}</p>}<div className="confirm-actions"><button className="cancel-button" type="button" autoFocus onClick={() => { setTaskToDelete(null); setError('') }}>Keep task</button><button className="danger-button" type="button" disabled={saving} onClick={() => deleteTask(taskToDelete)}>{saving ? 'Deleting…' : 'Delete task'}</button></div></section></div>}
       {projectToDelete && <div className="modal-backdrop confirm-backdrop" role="presentation"><section className="modal-card confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="delete-project-title" aria-describedby="delete-project-description"><div className="confirm-icon">!</div><p className="eyebrow">PLEASE CONFIRM</p><h2 id="delete-project-title">Delete this project?</h2><p id="delete-project-description" className="form-description">“{projectToDelete.name}” can only be deleted after its tasks are removed.</p>{error && <p className="feedback error" role="alert">{error}</p>}<div className="confirm-actions"><button className="cancel-button" type="button" autoFocus onClick={() => { setProjectToDelete(null); setError('') }}>Keep project</button><button className="danger-button" type="button" disabled={saving} onClick={deleteProject}>{saving ? 'Deleting…' : 'Delete project'}</button></div></section></div>}
     </main>
   )
+}
+
+function HomeOverview({ token, firstName, onOpenWorkspace, onCreateWorkspace }: { token: string; firstName?: string; onOpenWorkspace: (workspace: WorkspaceOverview) => void; onCreateWorkspace: () => void }) {
+  const [overview, setOverview] = useState<DashboardOverview | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    request<{ data: DashboardOverview }>('/workspaces/overview', { headers: { Authorization: `Bearer ${token}` } })
+      .then((result) => { if (!cancelled) setOverview(result.data) })
+      .catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load your dashboard.') })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [token])
+
+  const summary = overview?.summary
+  const projectCompletion = summary?.projectCount ? Math.round(summary.completedProjectCount / summary.projectCount * 100) : 0
+  const taskCompletion = summary?.taskCount ? Math.round(summary.completedTaskCount / summary.taskCount * 100) : 0
+
+  return <section className="home-overview">
+    <div className="dashboard-welcome home-welcome">
+      <div><p className="eyebrow">YOUR TEAM’S HOME BASE</p><h1>{firstName ? `Good to see you, ${firstName}.` : 'Welcome to Oriva.'}</h1><p className="dashboard-subtitle">A clear view of your workspaces, projects, and team progress.</p></div>
+      <button className="new-project-button" onClick={onCreateWorkspace}><SidebarIcon name="plus" /> Create workspace</button>
+    </div>
+    {error && <p className="dashboard-error" role="alert">{error}</p>}
+    {loading ? <div className="dashboard-loading" role="status">Loading your overview…</div> : overview && <>
+      {overview.workspaces.length === 0 ? <div className="home-empty"><span className="empty-project-icon"><SidebarIcon name="folder" /></span><div><strong>Your work starts with a workspace</strong><p>Create one to bring projects, tasks, and teammates together.</p></div><button className="new-project-button" onClick={onCreateWorkspace}><SidebarIcon name="plus" /> Create workspace</button></div> : <>
+        <div className="home-stat-grid">
+          <HomeStat label="Workspaces" value={summary?.workspaceCount ?? 0} icon="workspace" />
+          <HomeStat label="Active projects" value={summary?.activeProjectCount ?? 0} icon="projects" />
+          <HomeStat label="Completed projects" value={summary?.completedProjectCount ?? 0} icon="complete" />
+          <HomeStat label="All tasks" value={summary?.taskCount ?? 0} icon="tasks" />
+          <HomeStat label="Tasks in progress" value={summary?.inProgressTaskCount ?? 0} icon="progress" />
+          <HomeStat label="Tasks completed" value={summary?.completedTaskCount ?? 0} icon="complete" />
+        </div>
+
+        <div className="home-analytics-grid">
+          <article className="home-analytics-card">
+            <div className="home-card-heading"><div><p className="eyebrow">PROJECT HEALTH</p><h2>Project completion</h2></div><span>{projectCompletion}%</span></div>
+            <div className="home-progress-track" role="img" aria-label={`${projectCompletion}% of projects completed`}><span style={{ width: `${projectCompletion}%` }} /></div>
+            <div className="home-chart-legend"><span><i className="legend-active" />{summary?.activeProjectCount ?? 0} active</span><span><i className="legend-complete" />{summary?.completedProjectCount ?? 0} completed</span><span>{summary?.projectCount ?? 0} total</span></div>
+          </article>
+          <article className="home-analytics-card">
+            <div className="home-card-heading"><div><p className="eyebrow">TASK HEALTH</p><h2>Task completion</h2></div><span>{taskCompletion}%</span></div>
+            <div className="home-progress-track task-progress-track" role="img" aria-label={`${taskCompletion}% of tasks completed`}><span style={{ width: `${taskCompletion}%` }} /></div>
+            <div className="home-chart-legend"><span><i className="legend-progress" />{summary?.inProgressTaskCount ?? 0} in progress</span><span><i className="legend-complete" />{summary?.completedTaskCount ?? 0} completed</span><span><i className="legend-cancelled" />{summary?.cancelledTaskCount ?? 0} cancelled</span><span>{summary?.taskCount ?? 0} total</span></div>
+          </article>
+        </div>
+
+        <div className="home-lower-grid">
+          <section className="home-section-card">
+            <div className="section-heading"><div><p className="eyebrow">YOUR TEAM SPACES</p><h2>Workspaces</h2></div><span className="project-count">{overview.workspaces.length} total</span></div>
+            <div className="home-workspace-list">{overview.workspaces.map((workspace) => <button className="home-workspace-row" key={workspace.id} onClick={() => onOpenWorkspace(workspace)}><span className="home-workspace-icon"><SidebarIcon name="folder" /></span><span className="home-workspace-copy"><strong>{workspace.name}</strong><small>{workspace.role} · {workspace.projectCount} {workspace.projectCount === 1 ? 'project' : 'projects'} · {workspace.taskCount} {workspace.taskCount === 1 ? 'task' : 'tasks'}</small></span><span className="home-workspace-arrow">→</span></button>)}</div>
+          </section>
+
+          <section className="home-section-card">
+            <div className="section-heading"><div><p className="eyebrow">RECENT ACTIVITY</p><h2>Latest tasks</h2></div></div>
+            {overview.recentTasks.length === 0 ? <div className="home-activity-empty">Tasks from your projects will appear here.</div> : <div className="home-recent-task-list">{overview.recentTasks.map((task) => <article className="home-recent-task" key={`${task.projectId}-${task.id}`}><span className={`home-task-indicator home-task-${task.status === 'done' ? 'done' : task.status === 'cancelled' ? 'cancelled' : 'progress'}`} /><div className="home-recent-task-copy"><strong>{task.title}</strong><small>{task.projectName} · {task.workspaceName}</small></div><span className="home-task-status">{task.status === 'done' ? 'Done' : task.status === 'cancelled' ? 'Cancelled' : 'In progress'}</span></article>)}</div>}
+          </section>
+
+          {overview.recentProjects.length > 0 && <section className="home-project-section home-section-card"><div className="section-heading"><div><p className="eyebrow">RECENT WORK</p><h2>Projects</h2></div><span className="project-count">{overview.recentProjects.length} recent</span></div><div className="home-project-list">{overview.recentProjects.map((project) => <button className="home-project-row" key={project.id} onClick={() => { const workspace = overview.workspaces.find((item) => item.id === project.workspaceId); if (workspace) onOpenWorkspace(workspace) }}><span className="home-project-icon"><SidebarIcon name="folder" /></span><span className="home-project-copy"><strong>{project.name}</strong><small>{project.workspaceName}</small></span><span className={`status-pill status-${project.status || 'inactive'}`}>{project.status || 'inactive'}</span></button>)}</div></section>}
+        </div>
+      </>}
+    </>}
+  </section>
+}
+
+function HomeStat({ label, value, icon }: { label: string; value: number; icon: 'workspace' | 'projects' | 'complete' | 'tasks' | 'progress' }) {
+  return <article className="home-stat-card"><span className={`home-stat-icon home-stat-icon-${icon}`} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none">{icon === 'workspace' ? <path d="M3.5 7.5h6l2 2h9v8.25A2.25 2.25 0 0 1 18.25 20h-12.5A2.25 2.25 0 0 1 3.5 17.75V7.5Zm0 2h17" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /> : icon === 'projects' ? <><rect x="4" y="4" width="6" height="6" rx="1.4" stroke="currentColor" strokeWidth="1.7" /><rect x="14" y="4" width="6" height="6" rx="1.4" stroke="currentColor" strokeWidth="1.7" /><rect x="4" y="14" width="6" height="6" rx="1.4" stroke="currentColor" strokeWidth="1.7" /><rect x="14" y="14" width="6" height="6" rx="1.4" stroke="currentColor" strokeWidth="1.7" /></> : icon === 'complete' ? <><circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.7" /><path d="m8.5 12 2.3 2.3 4.8-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></> : icon === 'progress' ? <><circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.7" /><path d="M12 7v5l3.2 2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></> : <><path d="M7 4.5h8l4 4v11H7a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><path d="M15 4.5v4h4M9 12h6m-6 3.5h6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></>}</svg></span><div className="home-stat-copy"><span className="home-stat-label">{label}</span><strong>{value}</strong></div></article>
 }
 
 function WorkspacePeople({ token, workspaceId, workspaceName, role, onRoleChange }: { token: string; workspaceId: number; workspaceName: string; role: Workspace['role']; onRoleChange: (role: Workspace['role']) => void }) {
@@ -543,7 +690,7 @@ function InvitationAcceptPage({ token, accessToken }: { token: string | null; ac
     finally { setBusy(false) }
   }
 
-  return <main className="reset-page"><a className="brand" href="/" aria-label="Oriva home"><span className="brand-mark">o</span>oriva</a><section className="reset-card"><div className="success-icon">{accepted ? '✓' : '♧'}</div><p className="eyebrow">WORKSPACE INVITATION</p><h1>{accepted ? 'You’re on the team' : 'Join a workspace'}</h1><p className="form-description">{accepted ? 'Your invitation was accepted. Open Oriva to see the workspace.' : 'Accept this invitation to join the workspace. Make sure you’re signed in with the email address that received it.'}</p>{error && <p className="feedback error" role="alert">{error}</p>}{accepted ? <a className="primary-button reset-link" href="/">Open Oriva <span>↗</span></a> : <><button className="primary-button" disabled={busy} onClick={accept}>{busy ? 'Joining…' : 'Accept invitation'}<span>↗</span></button><a className="reset-back-link" href="/">← Back to Oriva</a></>}</section></main>
+  return <main className="reset-page"><a className="brand" href="/" aria-label="Oriva home"><span className="brand-mark"><img src={brandLogo} alt="" /></span>oriva</a><section className="reset-card"><div className="success-icon">{accepted ? '✓' : '♧'}</div><p className="eyebrow">WORKSPACE INVITATION</p><h1>{accepted ? 'You’re on the team' : 'Join a workspace'}</h1><p className="form-description">{accepted ? 'Your invitation was accepted. Open Oriva to see the workspace.' : 'Accept this invitation to join the workspace. Make sure you’re signed in with the email address that received it.'}</p>{error && <p className="feedback error" role="alert">{error}</p>}{accepted ? <a className="primary-button reset-link" href="/">Open Oriva <span>↗</span></a> : <><button className="primary-button" disabled={busy} onClick={accept}>{busy ? 'Joining…' : 'Accept invitation'}<span>↗</span></button><a className="reset-back-link" href="/">← Back to Oriva</a></>}</section></main>
 }
 
 function PasswordResetPage({ token }: { token: string | null }) {
@@ -565,7 +712,7 @@ function PasswordResetPage({ token }: { token: string | null }) {
     finally { setBusy(false) }
   }
 
-  return <main className="reset-page"><a className="brand" href="/" aria-label="Oriva home"><span className="brand-mark">o</span>oriva</a><section className="reset-card"><div className="success-icon">{complete ? '✓' : '⌑'}</div><p className="eyebrow">ACCOUNT RECOVERY</p><h1>{complete ? 'Password updated' : 'Choose a new password'}</h1><p className="form-description">{complete ? 'Your password has been reset. Sign in with your new password to continue.' : 'Choose a new password for your Oriva account.'}</p>{complete ? <a className="primary-button reset-link" href="/">Back to sign in <span>↗</span></a> : <form className="auth-form reset-form" onSubmit={submit}><label htmlFor="reset-new-password">New password</label><input id="reset-new-password" type="password" autoComplete="new-password" minLength={8} maxLength={72} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" /><label htmlFor="reset-confirm-password">Confirm new password</label><input id="reset-confirm-password" type="password" autoComplete="new-password" minLength={8} maxLength={72} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Enter your password again" />{error && <p className="feedback error" role="alert">{error}</p>}<button className="primary-button" disabled={busy}>{busy ? 'Updating…' : 'Reset password'}<span>↗</span></button><a className="reset-back-link" href="/">← Back to sign in</a></form>}</section><p className="reset-footnote">Reset links expire after 15 minutes and can only be used once.</p></main>
+  return <main className="reset-page"><a className="brand" href="/" aria-label="Oriva home"><span className="brand-mark"><img src={brandLogo} alt="" /></span>oriva</a><section className="reset-card"><div className="success-icon">{complete ? '✓' : '⌑'}</div><p className="eyebrow">ACCOUNT RECOVERY</p><h1>{complete ? 'Password updated' : 'Choose a new password'}</h1><p className="form-description">{complete ? 'Your password has been reset. Sign in with your new password to continue.' : 'Choose a new password for your Oriva account.'}</p>{complete ? <a className="primary-button reset-link" href="/">Back to sign in <span>↗</span></a> : <form className="auth-form reset-form" onSubmit={submit}><label htmlFor="reset-new-password">New password</label><input id="reset-new-password" type="password" autoComplete="new-password" minLength={8} maxLength={72} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" /><label htmlFor="reset-confirm-password">Confirm new password</label><input id="reset-confirm-password" type="password" autoComplete="new-password" minLength={8} maxLength={72} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Enter your password again" />{error && <p className="feedback error" role="alert">{error}</p>}<button className="primary-button" disabled={busy}>{busy ? 'Updating…' : 'Reset password'}<span>↗</span></button><a className="reset-back-link" href="/">← Back to sign in</a></form>}</section><p className="reset-footnote">Reset links expire after 15 minutes and can only be used once.</p></main>
 }
 
 function GoogleIcon() {
