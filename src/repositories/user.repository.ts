@@ -50,6 +50,7 @@ export async function findUserProfileById(userId: number) {
       id: users.id,
       name: users.name,
       email: users.email,
+      profile_pic_key: users.profilePicKey,
     })
     .from(users)
     .where(eq(users.id, userId))
@@ -96,6 +97,7 @@ export async function updateUserProfile(
       id: users.id,
       name: users.name,
       email: users.email,
+      profile_pic_key: users.profilePicKey,
     });
 
   return user;

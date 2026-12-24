@@ -4,40 +4,21 @@ import { UnrecoverableError } from "bullmq";
 
 const resend = new Resend(requiredEnv("RESEND_API_KEY"));
 
-const newUserEmail = async function (
-  user_name: string,
+function escapeHtml(value: string) {
+  const entities: Record<string, string> = {
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  };
+  return value.replace(/[&<>"']/g, character => entities[character]!);
+}
+
+async function sendRegistrationEmail(
+  payload: { to: string; subject: string; html: string },
   idempotencyKey: string,
 ) {
-  const email = "ahmedgeger@gmail.com";
-  const from = "My App <onboarding@resend.dev>";
-  const safeUserName = user_name.replace(/[&<>"']/g, (character) => {
-    const entities: Record<string, string> = {
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;",
-    };
-    return entities[character]!;
-  });
-
-  const payload = {
-    from,
-    to: email,
-    subject: "New user registration notification",
-    html: `
-      <h1>New user registered</h1>
-      <p>Hello Ahmad,</p>
-      <p>A new user, <strong>${safeUserName}</strong>, has successfully created an account in your application.</p>
-      <p>This is an automated notification for your records. No action is required.</p>
-      <p>Best regards,<br />My App Notifications</p>
-    `,
-  };
-
-  const { data, error } = await resend.emails.send(payload, {
-    signal: AbortSignal.timeout(5000),
-    idempotencyKey,
-  });
+  const { data, error } = await resend.emails.send(
+    { from: requiredEnv("EMAIL_FROM"), ...payload },
+    { signal: AbortSignal.timeout(5000), idempotencyKey },
+  );
 
   if (error) {
     const retryable =
@@ -46,20 +27,40 @@ const newUserEmail = async function (
       error.name === "rate_limit_exceeded" ||
       error.name === "concurrent_idempotent_requests" ||
       (error.statusCode !== null && error.statusCode >= 500);
-
-    if (!retryable) {
-      throw new UnrecoverableError(error.message);
-    }
-
+    if (!retryable) throw new UnrecoverableError(error.message);
     throw new Error(error.message);
   }
-
-  if (!data) {
-    throw new Error("Email provider returned no result");
-  }
-
+  if (!data) throw new Error("Email provider returned no result");
   return data;
-};
+}
+
+export function sendWelcomeEmail(name: string, email: string, idempotencyKey: string) {
+  return sendRegistrationEmail({
+    to: email,
+    subject: "Welcome to Oriva!",
+    html: `<p>Hi ${escapeHtml(name)},</p>
+      <p>Welcome to Oriva! Your account has been created successfully.</p>
+      <p>You can now create workspaces, manage projects, and collaborate with your team.</p>
+      <p>We're glad you're here!<br />The Oriva Team</p>`,
+  }, idempotencyKey);
+}
+
+export function sendAdminRegistrationEmail(name: string, email: string, idempotencyKey: string) {
+  return sendRegistrationEmail({
+    to: requiredEnv("ADMIN_EMAIL"),
+    subject: "New user registered on Oriva",
+    html: `<p>A new user has registered on Oriva.</p>
+      <p>Name: ${escapeHtml(name)}<br />Email: ${escapeHtml(email)}</p>`,
+  }, idempotencyKey);
+}
+
+// Handle registration jobs already queued before the welcome email was added.
+const newUserEmail = (name: string, idempotencyKey: string) =>
+  sendRegistrationEmail({
+    to: requiredEnv("ADMIN_EMAIL"),
+    subject: "New user registered on Oriva",
+    html: `<p>A new user has registered on Oriva.</p><p>Name: ${escapeHtml(name)}</p>`,
+  }, idempotencyKey);
 
 export async function sendInvitationEmail(
   email: string,

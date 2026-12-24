@@ -62,10 +62,10 @@ test("profile lookup returns only safe fields for the requested account", async 
   const user = await insertFixture();
   const other = await insertFixture();
   expect(await repository.findUserProfileById(user.id)).toEqual({
-    id: user.id, name: user.name, email: user.email,
+    id: user.id, name: user.name, email: user.email, profile_pic_key: user.profile_pic_key,
   });
   expect(await repository.findUserProfileById(other.id)).toEqual({
-    id: other.id, name: other.name, email: other.email,
+    id: other.id, name: other.name, email: other.email, profile_pic_key: other.profile_pic_key,
   });
 });
 
@@ -80,7 +80,7 @@ test("profile lookup preserves nullable profile fields", async () => {
   const user = await insertFixture();
   await pool!.query("UPDATE users SET name = NULL, email = NULL WHERE id = $1", [user.id]);
   expect(await repository.findUserProfileById(user.id)).toEqual({
-    id: user.id, name: null, email: null,
+    id: user.id, name: null, email: null, profile_pic_key: user.profile_pic_key,
   });
 });
 
@@ -88,7 +88,7 @@ test("profile updates persist safe fields only and leave other accounts unchange
   const user = await insertFixture();
   const other = await insertFixture();
   const changes = { name: "Updated profile", email: `${randomUUID().replace(/-/g, "").slice(0, 16)}@test.local`, password: "ignored", role: "owner", id: other.id, profilePicKey: "ignored" };
-  expect(await repository.updateUserProfile(user.id, changes)).toEqual({ id: user.id, name: changes.name, email: changes.email });
+  expect(await repository.updateUserProfile(user.id, changes)).toEqual({ id: user.id, name: changes.name, email: changes.email, profile_pic_key: user.profile_pic_key });
   const saved = await pool!.query("SELECT * FROM users WHERE id = $1", [user.id]);
   const savedOther = await pool!.query("SELECT * FROM users WHERE id = $1", [other.id]);
   expect(saved.rows).toEqual([{ ...user, name: changes.name, email: changes.email }]);
@@ -97,9 +97,9 @@ test("profile updates persist safe fields only and leave other accounts unchange
 
 test("partial profile updates preserve omitted fields", async () => {
   const user = await insertFixture();
-  expect(await repository.updateUserProfile(user.id, { name: "New profile name" })).toEqual({ id: user.id, name: "New profile name", email: user.email });
+  expect(await repository.updateUserProfile(user.id, { name: "New profile name" })).toEqual({ id: user.id, name: "New profile name", email: user.email, profile_pic_key: user.profile_pic_key });
   const email = `${randomUUID().replace(/-/g, "").slice(0, 16)}@test.local`;
-  expect(await repository.updateUserProfile(user.id, { email })).toEqual({ id: user.id, name: "New profile name", email });
+  expect(await repository.updateUserProfile(user.id, { email })).toEqual({ id: user.id, name: "New profile name", email, profile_pic_key: user.profile_pic_key });
 });
 
 test("profile updates report no result for missing and deleted accounts", async () => {
@@ -137,7 +137,7 @@ test("a duplicate-email profile edit rolls back every requested change", async (
 test("a user can retain their own email while changing their name", async () => {
   const user = await insertFixture();
   expect(await repository.updateUserProfile(user.id, { name: "Same email owner", email: user.email! }))
-    .toEqual({ id: user.id, name: "Same email owner", email: user.email });
+    .toEqual({ id: user.id, name: "Same email owner", email: user.email, profile_pic_key: user.profile_pic_key });
 });
 
 test("the migration normalizes existing emails before enforcing uniqueness", async () => {

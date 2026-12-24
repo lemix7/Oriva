@@ -50,7 +50,7 @@ function response() {
 }
 
 test("GET /me uses only the authenticated ID and returns the safe profile", async () => {
-  const profile = { id: 42, name: "Learner", email: "learner@example.com" };
+  const profile = { id: 42, name: "Learner", email: "learner@example.com", profile_pic_key: null };
   findUserProfileById.mockResolvedValue(profile);
   const req = request("99");
   req.query = { userId: "99" };

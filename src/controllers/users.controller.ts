@@ -35,10 +35,14 @@ const createUser = async (req: Request, res: Response) => {
     throw error;
   }
 
-  try {
-    await emailQueue.add("sendEmail", { user_name: user.name });
-  } catch (error) {
-    console.error("User created, but notification could not be queued:", error);
+  const jobs = await Promise.allSettled([
+    emailQueue.add("sendWelcomeEmail", { name: user.name, email }),
+    emailQueue.add("sendAdminRegistrationEmail", { name: user.name, email }),
+  ]);
+  for (const job of jobs) {
+    if (job.status === "rejected") {
+      console.error("User created, but registration email could not be queued:", job.reason);
+    }
   }
 
   return res.status(201).json({

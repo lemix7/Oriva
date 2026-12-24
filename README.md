@@ -67,6 +67,7 @@ AWS_SECRET_ACCESS_KEY=your-aws-secret-access-key
 AWS_BUCKET_NAME=your-bucket-name
 RESEND_API_KEY=your-resend-api-key
 EMAIL_FROM=Oriva <hello@your-verified-domain.example>
+ADMIN_EMAIL=admin@example.com
 GOOGLE_CLIENT_ID=your-google-oauth-client-id
 GOOGLE_CLIENT_SECRET=your-google-oauth-client-secret
 GOOGLE_CALLBACK_URL=http://localhost:4000/auth/google/callback
@@ -432,7 +433,7 @@ Controllers handle HTTP requests and responses. Repositories use Drizzle to buil
 
 ## Email behavior
 
-Registration notifications currently go to a fixed recipient configured in `src/services/email.service.ts`, rather than to the newly registered user. Update the recipient and sender there for your environment.
+Registration queues a welcome email to the new user and a separate notification to `ADMIN_EMAIL`. Both use `EMAIL_FROM` as the sender. Configure `ADMIN_EMAIL` in the email worker environment before running it.
 
 If saving a user fails after an upload succeeds, registration attempts to delete the uploaded picture. Once the user is saved, a rejected notification enqueue is logged and registration still succeeds. Failed enqueueing is not persisted for later retry; Redis connection retries can also delay the response.
 
@@ -448,8 +449,8 @@ unlimited guarantee against duplicate delivery.
 `src/config/env.ts` loads environment settings once and provides `requiredEnv`.
 Database access requires `DATABASE_URL`; authentication requires `SECRET_KEY`
 and `APP_ORIGIN`;
-the email worker requires `DATABASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, and
-`APP_ORIGIN`; profile storage requires
+the email worker requires `DATABASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`,
+`ADMIN_EMAIL`, and `APP_ORIGIN`; profile storage requires
 `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_BUCKET_NAME`.
 Each component checks its settings when initialized. Missing or whitespace-only
 values produce an error naming the setting without printing its value. Existing

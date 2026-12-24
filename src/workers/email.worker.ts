@@ -1,6 +1,8 @@
 import { Worker } from "bullmq";
 import connection from "../config/redis.ts";
 import newUserEmail, {
+  sendWelcomeEmail,
+  sendAdminRegistrationEmail,
   sendInvitationEmail,
   sendPasswordResetEmail,
 } from "../services/email.service.ts";
@@ -47,6 +49,14 @@ const emailWworker = new Worker(
         job.data.token,
         idempotencyKey,
       );
+    }
+
+    if (job.name === "sendWelcomeEmail") {
+      return sendWelcomeEmail(job.data.name, job.data.email, idempotencyKey);
+    }
+
+    if (job.name === "sendAdminRegistrationEmail") {
+      return sendAdminRegistrationEmail(job.data.name, job.data.email, idempotencyKey);
     }
 
     if (job.name === "sendEmail") {
