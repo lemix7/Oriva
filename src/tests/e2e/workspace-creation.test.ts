@@ -153,7 +153,7 @@ async function getMe(token?: string, query = "") {
 
 test("GET /me returns each logged-in account's safe profile and ignores claimed IDs", async () => {
   await pool!.query("UPDATE users SET profile_pic_key = 'private/test-avatar.png' WHERE id = ANY($1::int[])", [userIds]);
-  const fixtures = await pool!.query("SELECT id, name, email FROM users WHERE id = ANY($1::int[]) ORDER BY id", [userIds]);
+  const fixtures = await pool!.query("SELECT id, name, email, profile_pic_key FROM users WHERE id = ANY($1::int[]) ORDER BY id", [userIds]);
   for (const user of fixtures.rows) {
     const token = await login(user.email);
     const otherId = userIds.find(id => id !== user.id)!;
@@ -185,7 +185,7 @@ test("GET /me reads current profile fields rather than stale token values", asyn
   await pool!.query("UPDATE users SET name = $1, email = $2 WHERE id = $3", ["Updated profile", email, userIds[0]]);
   const response = await getMe(token);
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ data: { id: userIds[0], name: "Updated profile", email } });
+  expect(await response.json()).toEqual({ data: { id: userIds[0], name: "Updated profile", email, profile_pic_key: null } });
 });
 
 async function patchMe(body: unknown, token?: string) {
@@ -213,13 +213,13 @@ test("PATCH /me changes only the logged-in account and ignores protected fields"
     profilePicKey: "private/ignored.png", profile_pic_key: "private/ignored.png",
   }, token);
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ data: { id: userIds[0], name: "Updated profile", email } });
+  expect(await response.json()).toEqual({ data: { id: userIds[0], name: "Updated profile", email, profile_pic_key: null } });
   expect(await profileAccountsSnapshot()).toEqual([
     { ...before[0], name: "Updated profile", email }, before[1],
   ]);
   const read = await getMe(token);
   expect(read.status).toBe(200);
-  expect(await read.json()).toEqual({ data: { id: userIds[0], name: "Updated profile", email } });
+  expect(await read.json()).toEqual({ data: { id: userIds[0], name: "Updated profile", email, profile_pic_key: null } });
   // The existing password must still authenticate after a profile edit.
   await login(email);
 });
@@ -229,11 +229,11 @@ test("PATCH /me supports name-only and email-only edits", async () => {
   const before = await profileAccountsSnapshot();
   const renamed = await patchMe({ name: "Changed name" }, token);
   expect(renamed.status).toBe(200);
-  expect(await renamed.json()).toEqual({ data: { id: userIds[0], name: "Changed name", email: ownerEmail } });
+  expect(await renamed.json()).toEqual({ data: { id: userIds[0], name: "Changed name", email: ownerEmail, profile_pic_key: null } });
   const email = `${randomUUID().replace(/-/g, "").slice(0, 16)}@test.local`;
   const changedEmail = await patchMe({ email }, token);
   expect(changedEmail.status).toBe(200);
-  expect(await changedEmail.json()).toEqual({ data: { id: userIds[0], name: "Changed name", email } });
+  expect(await changedEmail.json()).toEqual({ data: { id: userIds[0], name: "Changed name", email, profile_pic_key: null } });
   expect(await profileAccountsSnapshot()).toEqual([{ ...before[0], name: "Changed name", email }, before[1]]);
 });
 
@@ -277,10 +277,10 @@ test("PATCH /me accepts the declared name and email length boundaries", async ()
   const email = `${"a".repeat(64)}@${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(57)}.com`;
   const maximum = await patchMe({ name: "N".repeat(30), email }, token);
   expect(maximum.status).toBe(200);
-  expect(await maximum.json()).toEqual({ data: { id: userIds[0], name: "N".repeat(30), email } });
+  expect(await maximum.json()).toEqual({ data: { id: userIds[0], name: "N".repeat(30), email, profile_pic_key: null } });
   const minimum = await patchMe({ name: "ABCDE" }, token);
   expect(minimum.status).toBe(200);
-  expect(await minimum.json()).toEqual({ data: { id: userIds[0], name: "ABCDE", email } });
+  expect(await minimum.json()).toEqual({ data: { id: userIds[0], name: "ABCDE", email, profile_pic_key: null } });
 });
 
 test("PATCH /me returns 404 for a deleted account without changing another account", async () => {
@@ -323,8 +323,10 @@ test("registration normalizes email and mixed-case login finds the same account"
   const token = await login(`  ${email.toUpperCase()}  `);
   const profile = await getMe(token);
   expect(profile.status).toBe(200);
-  expect(await profile.json()).toEqual({ data: { id: body.id, name: "Registered fixture", email } });
-  expect(queueEmail).toHaveBeenCalledTimes(1);
+  expect(await profile.json()).toEqual({ data: { id: body.id, name: "Registered fixture", email, profile_pic_key: null } });
+  expect(queueEmail).toHaveBeenCalledTimes(2);
+  expect(queueEmail).toHaveBeenCalledWith("sendWelcomeEmail", { name: "Registered fixture", email });
+  expect(queueEmail).toHaveBeenCalledWith("sendAdminRegistrationEmail", { name: "Registered fixture", email });
 });
 
 test.each(["exact", "uppercase", "spaces"])("duplicate registration returns 409 for an %s email match", async variant => {
@@ -354,7 +356,7 @@ test("duplicate registration cleans up its uploaded image without queuing an ema
   expect(await profileAccountsSnapshot()).toEqual(before);
 });
 
-test("simultaneous duplicate registrations create exactly one account and email job", async () => {
+test("simultaneous duplicate registrations create one account and one job per email", async () => {
   const email = `${randomUUID().replace(/-/g, "").slice(0, 12)}@test.local`;
   const responses = await Promise.all([
     registerProfileAccount(email), registerProfileAccount(` ${email.toUpperCase()} `),
@@ -367,7 +369,9 @@ test("simultaneous duplicate registrations create exactly one account and email 
   }
   const saved = await pool!.query("SELECT email FROM users WHERE lower(trim(email)) = $1", [email]);
   expect(saved.rows).toEqual([{ email }]);
-  expect(queueEmail).toHaveBeenCalledTimes(1);
+  expect(queueEmail).toHaveBeenCalledTimes(2);
+  expect(queueEmail).toHaveBeenCalledWith("sendWelcomeEmail", { name: "Registered fixture", email });
+  expect(queueEmail).toHaveBeenCalledWith("sendAdminRegistrationEmail", { name: "Registered fixture", email });
 });
 
 test.each(["exact", "uppercase", "spaces"])("profile update rejects another account's email (%s) without saving its name", async variant => {
@@ -387,11 +391,11 @@ test("profile updates normalize new emails and can retain the current email", as
   const token = await login();
   const unchanged = await patchMe({ name: "Same email owner", email: `  ${ownerEmail.toUpperCase()}  ` }, token);
   expect(unchanged.status).toBe(200);
-  expect(await unchanged.json()).toEqual({ data: { id: userIds[0], name: "Same email owner", email: ownerEmail } });
+  expect(await unchanged.json()).toEqual({ data: { id: userIds[0], name: "Same email owner", email: ownerEmail, profile_pic_key: null } });
   const email = `${randomUUID().replace(/-/g, "").slice(0, 12)}@test.local`;
   const changed = await patchMe({ email: `  ${email.toUpperCase()}  ` }, token);
   expect(changed.status).toBe(200);
-  expect(await changed.json()).toEqual({ data: { id: userIds[0], name: "Same email owner", email } });
+  expect(await changed.json()).toEqual({ data: { id: userIds[0], name: "Same email owner", email, profile_pic_key: null } });
   const saved = await pool!.query("SELECT email FROM users WHERE id = $1", [userIds[0]]);
   expect(saved.rows).toEqual([{ email }]);
   await login(email.toUpperCase());
@@ -415,7 +419,7 @@ test("simultaneous profile edits cannot claim the same email for two accounts", 
       expect(saved[index]).toEqual(before[index]);
     } else {
       const name = index === 0 ? "First claimant" : "Second claimant";
-      expect(body).toEqual({ data: { id: userIds[index], name, email } });
+      expect(body).toEqual({ data: { id: userIds[index], name, email, profile_pic_key: null } });
       expect(saved[index]).toEqual({ ...before[index], name, email });
     }
   }
