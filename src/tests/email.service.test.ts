@@ -16,6 +16,7 @@ jest.unstable_mockModule("dotenv", () => ({
 const originalApiKey = process.env.RESEND_API_KEY;
 const originalEmailFrom = process.env.EMAIL_FROM;
 const originalOrigin = process.env.APP_ORIGIN;
+const originalAdminEmail = process.env.ADMIN_EMAIL;
 process.env.RESEND_API_KEY = "unit-test-resend-key";
 const { default: newUserEmail, sendInvitationEmail, sendPasswordResetEmail } = await import("../services/email.service.ts");
 
@@ -24,12 +25,15 @@ afterAll(() => {
   else process.env.RESEND_API_KEY = originalApiKey;
   if (originalEmailFrom === undefined) delete process.env.EMAIL_FROM;
   else process.env.EMAIL_FROM = originalEmailFrom;
+  if (originalAdminEmail === undefined) delete process.env.ADMIN_EMAIL;
+  else process.env.ADMIN_EMAIL = originalAdminEmail;
   if (originalOrigin === undefined) delete process.env.APP_ORIGIN;
   else process.env.APP_ORIGIN = originalOrigin;
 });
 
 beforeEach(() => {
   send.mockReset();
+  process.env.ADMIN_EMAIL = "admin@test.local";
   process.env.EMAIL_FROM = "Oriva <invite@test.local>";
   process.env.APP_ORIGIN = "https://oriva.test";
 });
