@@ -9,6 +9,7 @@ import type { Queue, QueueEvents, Worker } from "bullmq";
 const send = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const originalApiKey = process.env.RESEND_API_KEY;
 const originalEmailFrom = process.env.EMAIL_FROM;
+const originalAdminEmail = process.env.ADMIN_EMAIL;
 const originalOrigin = process.env.APP_ORIGIN;
 const findPasswordResetTokenByHash = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const requestPasswordReset = jest.fn<(email: string) => Promise<void>>();
@@ -30,6 +31,7 @@ jest.unstable_mockModule("dotenv", () => ({ default: { config: jest.fn() } }));
 beforeAll(async () => {
   process.env.RESEND_API_KEY = "integration-test-resend-key";
   process.env.EMAIL_FROM = "Oriva <invite@test.local>";
+  process.env.ADMIN_EMAIL = "admin@test.local";
   process.env.APP_ORIGIN = "https://oriva.test";
   // A fresh socket-only Redis process ensures tests cannot reach application
   // queues or send real email. It never listens on a network port or saves data.
@@ -84,6 +86,8 @@ afterAll(async () => {
   } finally {
     if (originalApiKey === undefined) delete process.env.RESEND_API_KEY;
     else process.env.RESEND_API_KEY = originalApiKey;
+    if (originalAdminEmail === undefined) delete process.env.ADMIN_EMAIL;
+    else process.env.ADMIN_EMAIL = originalAdminEmail;
     if (originalEmailFrom === undefined) delete process.env.EMAIL_FROM;
     else process.env.EMAIL_FROM = originalEmailFrom;
     if (originalOrigin === undefined) delete process.env.APP_ORIGIN;
