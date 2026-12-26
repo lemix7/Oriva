@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     region: oregon
-    buildCommand: npm ci && npm run build && npm ci --prefix client && npm run build --prefix client
+    buildCommand: npm ci --include=dev && npm run build && npm ci --include=dev --prefix client && npm run build --prefix client
     startCommand: npm start
     healthCheckPath: /health
     envVars:
