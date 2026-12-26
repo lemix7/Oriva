@@ -1,5 +1,34 @@
 # Oriva
 
+## Render portfolio deployment
+
+`render.yaml` defines a free web service and a free Render Key Value instance.
+The web service serves the built React app and the API under `/api` on the
+same origin. It also runs the BullMQ email consumer inside the API process.
+Local development can still run `npm run dev:worker` separately.
+
+1. Push the repository to GitHub and create a Render Blueprint from it.
+2. Supply the requested Neon `DATABASE_URL`, S3 credentials and bucket,
+   Resend settings, and Google OAuth client credentials in Render's dashboard.
+   Use a Neon database with the application migrations already applied.
+3. Render supplies the public URL. The app uses it for `APP_ORIGIN` and the
+   default Google callback URL. In Google Cloud Console, authorize
+   `https://YOUR-RENDER-HOST/api/auth/google/callback` as a redirect URI.
+   If using a custom domain, set `APP_ORIGIN` and `GOOGLE_CALLBACK_URL` to
+   that domain explicitly and register the corresponding callback.
+4. Open the Render service URL after the deploy finishes.
+
+The free web service sleeps after 15 minutes without incoming traffic. Email
+processing pauses while it sleeps, and free Key Value loses queued jobs on
+restart. A retry can therefore be delayed or lost. S3 and other external
+services have their own billing rules. Review their account limits before use.
+
+`SERVE_CLIENT=true` enables the bundled frontend and `/api` mount.
+`RUN_EMAIL_WORKER=true` starts the consumer with the API. `REDIS_URL` is
+supplied by the Blueprint using the internal Key Value connection string.
+The `/health` endpoint checks the HTTP process. It does not check downstream
+services. After deploying, verify login, Google sign-in, and email delivery.
+
 A collaborative project and task management app with a React/Vite frontend and an Express, TypeScript, and PostgreSQL API. Oriva supports workspace-based projects and tasks, account authentication, profile updates, and background email through BullMQ and Resend.
 
 ## UI screenshots
