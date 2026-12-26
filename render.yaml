@@ -48,4 +48,5 @@ services:
     name: oriva-redis
     plan: free
     region: oregon
+    ipAllowList: []
     maxmemoryPolicy: noeviction
