@@ -1,0 +1,51 @@
+services:
+  - type: web
+    name: oriva
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci && npm run build && npm ci --prefix client && npm run build --prefix client
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: SERVE_CLIENT
+        value: "true"
+      - key: RUN_EMAIL_WORKER
+        value: "true"
+      - key: REDIS_URL
+        fromService:
+          name: oriva-redis
+          type: keyvalue
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: AWS_REGION
+        sync: false
+      - key: AWS_BUCKET_NAME
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+
+  - type: keyvalue
+    name: oriva-redis
+    plan: free
+    region: oregon
+    maxmemoryPolicy: noeviction

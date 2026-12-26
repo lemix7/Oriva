@@ -14,7 +14,7 @@ const callbackCookieOptions = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
   sameSite: "lax" as const,
-  path: "/auth/google/callback",
+  path: "/",
   maxAge: 10 * 60 * 1000,
 };
 
@@ -52,7 +52,7 @@ export async function finishGoogleSignIn(req: Request, res: Response) {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax" as const,
-    path: "/auth/google/callback",
+    path: "/",
   };
 
   res.clearCookie("google_oauth_state", clearOptions);

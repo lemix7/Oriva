@@ -75,7 +75,11 @@ emailWworker.on("completed", (job) => {
   console.log(`job completed with id ${job.id}`);
 });
 emailWworker.on("failed", (job, err) => {
-  console.log(`job completed with id ${job?.id} and error : ${err.message}`);
+  console.error(`Email job ${job?.id} failed: ${err.message}`);
+});
+
+emailWworker.on("error", (error) => {
+  console.error(`Email worker error: ${error.message}`);
 });
 
 export default emailWworker;

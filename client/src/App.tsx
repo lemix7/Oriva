@@ -18,7 +18,7 @@ type WorkspaceMember = { workspaceId: number; userId: number; name: string | nul
 type WorkspaceInvitation = { id: number; email: string; role: 'editor' | 'viewer'; expiresAt: string; acceptedAt: string | null; revokedAt: string | null; createdAt: string }
 type ApiResponse = { token?: string; message?: string; data?: Profile; error?: { message?: string } }
 
-const API_ORIGIN = import.meta.env.VITE_API_ORIGIN || 'http://localhost:4000'
+const API_ORIGIN = import.meta.env.VITE_API_ORIGIN || (import.meta.env.DEV ? 'http://localhost:4000' : window.location.origin)
 
 type DropdownOption<T extends string> = { value: T; label: string }
 function CustomDropdown<T extends string>({ value, options, onChange, label, className = '', disabled = false }: { value: T; options: DropdownOption<T>[]; onChange: (value: T) => void; label: string; className?: string; disabled?: boolean }) {
