@@ -1,4 +1,3 @@
-import { measure } from "../middleware/request-timing.ts";
 import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../db/index.ts";
 import {
@@ -10,7 +9,7 @@ import {
 } from "../db/schema.ts";
 
 export async function getDashboardOverview(userId: number) {
-  const workspaceRows = await measure("overview_workspaces", async () => await db
+  const workspaceRows = await db
     .select({
       id: workspaces.id,
       name: workspaces.name,
@@ -19,7 +18,7 @@ export async function getDashboardOverview(userId: number) {
     .from(workspaceMembers)
     .innerJoin(workspaces, eq(workspaceMembers.workspaceId, workspaces.id))
     .where(eq(workspaceMembers.userId, userId))
-    .orderBy(desc(workspaces.updatedAt)));
+    .orderBy(desc(workspaces.updatedAt));
 
   if (workspaceRows.length === 0) {
     return {
@@ -42,7 +41,7 @@ export async function getDashboardOverview(userId: number) {
   const workspaceIds = workspaceRows.map((workspace) => workspace.id);
   const [projectStats, taskStats, recentProjects, recentTasks] =
     await Promise.all([
-      measure("overview_project_stats", async () => await db
+      db
         .select({
           workspaceId: projects.workspaceId,
           projectCount: count(),
@@ -51,8 +50,8 @@ export async function getDashboardOverview(userId: number) {
         })
         .from(projects)
         .where(inArray(projects.workspaceId, workspaceIds))
-        .groupBy(projects.workspaceId)),
-      measure("overview_task_stats", async () => await db
+        .groupBy(projects.workspaceId),
+      db
         .select({
           workspaceId: projects.workspaceId,
           taskCount: count(),
@@ -70,8 +69,8 @@ export async function getDashboardOverview(userId: number) {
           ),
         )
         .where(inArray(projects.workspaceId, workspaceIds))
-        .groupBy(projects.workspaceId)),
-      measure("overview_recent_projects", async () => await db
+        .groupBy(projects.workspaceId),
+      db
         .select({
           id: projects.id,
           workspaceId: projects.workspaceId,
@@ -84,8 +83,8 @@ export async function getDashboardOverview(userId: number) {
         .innerJoin(workspaces, eq(projects.workspaceId, workspaces.id))
         .where(inArray(projects.workspaceId, workspaceIds))
         .orderBy(desc(projects.createdAt), desc(projects.id))
-        .limit(6)),
-      measure("overview_recent_tasks", async () => await db
+        .limit(6),
+      db
         .select({
           id: tasks.id,
           projectId: projects.id,
@@ -101,7 +100,7 @@ export async function getDashboardOverview(userId: number) {
         .innerJoin(workspaces, eq(projects.workspaceId, workspaces.id))
         .where(inArray(projects.workspaceId, workspaceIds))
         .orderBy(desc(tasks.createdAt), desc(tasks.id))
-        .limit(8)),
+        .limit(8),
     ]);
 
   const projectsByWorkspace = new Map(

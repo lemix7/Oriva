@@ -1,4 +1,3 @@
-import { measure } from "../middleware/request-timing.ts";
 import {
   deleteWorkspaceTask,
   findWorkspaceTask,
@@ -24,7 +23,7 @@ export async function listWorkspaceTasks(
 ) {
   await getWorkspaceProject(workspaceId, projectId, userId);
 
-  const results = await measure("tasks", () => getWorkspaceTasks(workspaceId, projectId, afterId));
+  const results = await getWorkspaceTasks(workspaceId, projectId, afterId);
 
   const hasNextPage = results.length > TASK_PAGE_SIZE;
   const data = results.slice(0, TASK_PAGE_SIZE);
