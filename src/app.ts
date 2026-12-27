@@ -23,6 +23,7 @@ import validate from "./middleware/validate.ts";
 import messageProvider from "./validators/message-provider.ts";
 import parseProfile from "./middleware/parse-profile.ts";
 import requestId from "./middleware/request-id.ts";
+import { requestTiming } from "./middleware/request-timing.ts";
 import loginRateLimit from "./middleware/login-rate-limit.ts";
 import workspaceRouter from "./routes/workspaces.routes.ts";
 import invitationRouter from "./routes/invitations.routes.ts";
@@ -57,6 +58,7 @@ import {
 const app: Express = express();
 
 app.use(requestId);
+app.use(requestTiming);
 app.use(looger);
 app.use(express.json());
 app.use(cookieParser());
