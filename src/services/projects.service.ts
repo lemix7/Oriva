@@ -1,3 +1,4 @@
+import { measure } from "../middleware/request-timing.ts";
 import { db } from "../db/index.ts";
 import {
   lockWorkspace,
@@ -63,9 +64,9 @@ export async function listWorkspaceProjects(
   userId: number,
   afterId = 0,
 ) {
-  await requireWorkspaceMembership(workspaceId, userId);
+  await measure("membership", () => requireWorkspaceMembership(workspaceId, userId));
 
-  const results = await getWorkspaceProjects(workspaceId, afterId);
+  const results = await measure("projects", () => getWorkspaceProjects(workspaceId, afterId));
   const hasNextPage = results.length > PROJECT_PAGE_SIZE;
   const data = results.slice(0, PROJECT_PAGE_SIZE);
 
@@ -80,9 +81,9 @@ export async function getWorkspaceProject(
   projectId: number,
   userId: number,
 ) {
-  await requireWorkspaceMembership(workspaceId, userId);
+  await measure("membership", () => requireWorkspaceMembership(workspaceId, userId));
 
-  const project = await findWorkspaceProject(workspaceId, projectId);
+  const project = await measure("project", () => findWorkspaceProject(workspaceId, projectId));
 
   if (!project) {
     throw new AppError(404, "NOT_FOUND", "Project not found");
