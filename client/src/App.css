@@ -1518,3 +1518,69 @@ textarea:focus-visible {
 .home-skeleton-chart span:last-child { width: 100%; height: .55rem; }
 .home-skeleton-list { min-height: 180px; align-content: start; }
 .home-skeleton-list span:not(:first-child) { width: 85%; height: 1.1rem; }
+
+.people-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.people-skeleton-row:last-child { border-bottom: 0; }
+.people-skeleton-row .skeleton-item {
+  border: 0;
+  padding: 0;
+  background: linear-gradient(100deg, var(--surface-raised) 20%, #304563 50%, var(--surface-raised) 80%);
+  background-size: 220% 100%;
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+.people-skeleton-avatar { width: 40px; height: 40px; flex: 0 0 40px; border-radius: 50%; }
+.people-skeleton-row .people-skeleton-copy { flex: 1; max-width: 200px; background: none; animation: none; gap: 8px; }
+.people-skeleton-copy span { width: 75%; }
+.people-skeleton-copy span:last-child { width: 50%; }
+.people-skeleton-role { width: 56px; height: 22px; margin-left: auto; border-radius: 20px; }
+@media (prefers-reduced-motion: reduce) {
+  .people-skeleton-row .skeleton-item { animation: none; }
+}
+
+@media (max-width: 640px) {
+  .dashboard-shell .modal-backdrop:has(.confirm-card) {
+    padding: 16px;
+  }
+  .dashboard-shell .modal-card.confirm-card {
+    width: min(100%, 340px);
+    max-height: calc(100dvh - 32px);
+    padding: 16px;
+    border-radius: 12px;
+  }
+  .dashboard-shell .confirm-card .confirm-icon {
+    width: 28px;
+    height: 28px;
+    margin-bottom: 8px;
+    font-size: 15px;
+  }
+  .dashboard-shell .confirm-card > .eyebrow {
+    margin: 0 0 5px;
+    font-size: 10px;
+  }
+  .dashboard-shell .confirm-card h2 {
+    margin: 4px 0 6px;
+    font-size: 19px;
+    line-height: 1.25;
+  }
+  .dashboard-shell .confirm-card .form-description {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .dashboard-shell .confirm-actions {
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .dashboard-shell .confirm-actions :is(.cancel-button, .danger-button) {
+    min-height: 44px;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+}
